@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jira Compass - Help Guide</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f8fafc;
+        }
+        .container {
+            background: white;
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            color: #0ea5e9;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        h2 {
+            color: #0f172a;
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 10px;
+            margin-top: 40px;
+        }
+        h3 {
+            color: #334155;
+            margin-top: 30px;
+        }
+        .feature-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin: 20px 0;
+        }
+        .feature-card {
+            background: #f1f5f9;
+            padding: 20px;
+            border-radius: 8px;
+            border-left: 4px solid #0ea5e9;
+        }
+        .feature-card h4 {
+            color: #0f172a;
+            margin-top: 0;
+        }
+        .step {
+            background: #ecfdf5;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 6px;
+            border-left: 4px solid #10b981;
+        }
+        .warning {
+            background: #fef3c7;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 6px;
+            border-left: 4px solid #f59e0b;
+        }
+        .tip {
+            background: #dbeafe;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 6px;
+            border-left: 4px solid #3b82f6;
+        }
+        code {
+            background: #f1f5f9;
+            padding: 2px 4px;
+            border-radius: 3px;
+            font-family: 'Monaco', 'Courier New', monospace;
+        }
+        .button-example {
+            display: inline-block;
+            background: #0ea5e9;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 6px;
+            text-decoration: none;
+            font-weight: 500;
+            margin: 5px;
+        }
+        .toc {
+            background: #f8fafc;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+        }
+        .toc ul {
+            list-style: none;
+            padding-left: 0;
+        }
+        .toc li {
+            margin: 8px 0;
+        }
+        .toc a {
+            color: #0ea5e9;
+            text-decoration: none;
+        }
+        .toc a:hover {
+            text-decoration: underline;
+        }
+        .screenshot-placeholder {
+            background: #e2e8f0;
+            padding: 40px;
+            text-align: center;
+            border-radius: 8px;
+            margin: 20px 0;
+            color: #64748b;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧭 Jira Compass - Help Guide</h1>
+        
+        <div class="toc">
+            <h3>📋 Table of Contents</h3>
+            <ul>
+                <li><a href="#getting-started">Getting Started</a></li>
+                <li><a href="#setup">Initial Setup</a></li>
+                <li><a href="#features">Main Features</a></li>
+                <li><a href="#analysis">Ticket Analysis</a></li>
+                <li><a href="#reports">Visual Reports</a></li>
+                <li><a href="#settings">Settings & Configuration</a></li>
+                <li><a href="#troubleshooting">Troubleshooting</a></li>
+                <li><a href="#tips">Tips & Best Practices</a></li>
+            </ul>
+        </div>
+
+        <h2 id="getting-started">🚀 Getting Started</h2>
+        <p>Jira Compass is an AI-powered Chrome extension that helps you analyze Jira tickets and make smarter project management decisions. It connects to your Jira instance and uses artificial intelligence to provide insights about your tickets.</p>
+
+        <h3>What Can Jira Compass Do?</h3>
+        <div class="feature-grid">
+            <div class="feature-card">
+                <h4>🔍 Smart Analysis</h4>
+                <p>Analyze individual tickets or groups of tickets using AI to identify patterns, risks, and opportunities.</p>
+            </div>
+            <div class="feature-card">
+                <h4>📊 Visual Reports</h4>
+                <p>Generate charts and graphs showing ticket distribution, priority trends, and team performance.</p>
+            </div>
+            <div class="feature-card">
+                <h4>🎯 Epic Management</h4>
+                <p>Track epic progress, analyze child tickets, and get insights about epic completion.</p>
+            </div>
+            <div class="feature-card">
+                <h4>📈 Trend Analysis</h4>
+                <p>Understand how your project is progressing over time with trend charts and burndown data.</p>
+            </div>
+        </div>
+
+        <h2 id="setup">⚙️ Initial Setup</h2>
+        
+        <h3>Step 1: Install the Extension</h3>
+        <div class="step">
+            <p>1. Install Jira Compass from the Chrome Web Store</p>
+            <p>2. Pin the extension to your browser toolbar for easy access</p>
+            <p>3. Click the compass icon to open the extension</p>
+        </div>
+
+        <h3>Step 2: Configure Jira Connection</h3>
+        <div class="step">
+            <p>1. Click the <span class="button-example">Settings</span> button (gear icon) in the top right</p>
+            <p>2. Go to the <strong>Jira</strong> tab</p>
+            <p>3. Enter your Jira information:</p>
+            <ul>
+                <li><strong>Jira URL:</strong> Your company's Jira address (e.g., https://company.atlassian.net)</li>
+                <li><strong>Email:</strong> Your Jira login email</li>
+                <li><strong>API Token:</strong> Create this in your Jira account settings</li>
+            </ul>
+        </div>
+
+        <div class="tip">
+            <strong>💡 How to Create a Jira API Token:</strong><br>
+            1. Go to your Jira account settings<br>
+            2. Click "Security" → "API tokens"<br>
+            3. Click "Create API token"<br>
+            4. Give it a name like "Jira Compass"<br>
+            5. Copy the token and paste it into the extension
+        </div>
+
+        <h3>Step 3: Configure AI Settings</h3>
+        <div class="step">
+            <p>1. Go to the <strong>AI Settings</strong> tab</p>
+            <p>2. Choose your AI provider (Gemini, OpenAI, Claude, or Ollama)</p>
+            <p>3. Enter your API key for the chosen provider</p>
+            <p>4. Select the AI model you want to use</p>
+        </div>
+
+        <h2 id="features">🎯 Main Features</h2>
+
+        <h3>JQL Query Generation</h3>
+        <p>Instead of writing complex JQL queries manually, you can describe what you want in plain English:</p>
+        <div class="step">
+            <p><strong>Example:</strong> "Show me all high priority bugs assigned to John that are still open"</p>
+            <p>The AI will convert this to proper JQL syntax automatically.</p>
+        </div>
+
+        <h3>Ticket Analysis</h3>
+        <p>Analyze tickets individually or in batches to get AI-powered insights:</p>
+        <ul>
+            <li><strong>Root Cause Analysis:</strong> Understand why issues occurred</li>
+            <li><strong>Impact Assessment:</strong> Evaluate the business impact of tickets</li>
+            <li><strong>Risk Identification:</strong> Spot potential problems early</li>
+            <li><strong>Recommendations:</strong> Get suggestions for resolution</li>
+        </ul>
+
+        <h3>Epic Management</h3>
+        <p>Track and analyze epics with their child tickets:</p>
+        <ul>
+            <li>View epic progress and completion status</li>
+            <li>Analyze all child tickets at once</li>
+            <li>Get insights about epic health and risks</li>
+            <li>Track epic timeline and milestones</li>
+        </ul>
+
+        <h2 id="analysis">🔍 Ticket Analysis</h2>
+
+        <h3>How to Analyze Tickets</h3>
+        <div class="step">
+            <p>1. <strong>Search for tickets:</strong> Use the search box to enter a JQL query or describe what you want</p>
+            <p>2. <strong>Select tickets:</strong> Choose individual tickets or select multiple using checkboxes</p>
+            <p>3. <strong>Run analysis:</strong> Click the "Analyze Selected" button</p>
+            <p>4. <strong>Review results:</strong> The AI will provide insights for each ticket</p>
+        </div>
+
+        <h3>Types of Analysis</h3>
+        <div class="feature-grid">
+            <div class="feature-card">
+                <h4>🔍 Individual Ticket Analysis</h4>
+                <p>Deep dive into a single ticket to understand its context, impact, and recommended actions.</p>
+            </div>
+            <div class="feature-card">
+                <h4>📊 Batch Analysis</h4>
+                <p>Analyze multiple tickets at once to identify patterns and common issues across your project.</p>
+            </div>
+            <div class="feature-card">
+                <h4>🎯 Epic Analysis</h4>
+                <p>Analyze an entire epic and all its child tickets to understand epic health and progress.</p>
+            </div>
+            <div class="feature-card">
+                <h4>🔄 Filter Analysis</h4>
+                <p>Apply filters to your ticket results and analyze only the tickets that match your criteria.</p>
+            </div>
+        </div>
+
+        <h2 id="reports">📊 Visual Reports</h2>
+
+        <h3>Available Report Types</h3>
+        <ul>
+            <li><strong>Priority Distribution:</strong> See how tickets are distributed across different priority levels</li>
+            <li><strong>Status Overview:</strong> Understand ticket status distribution</li>
+            <li><strong>Assignee Workload:</strong> View how work is distributed among team members</li>
+            <li><strong>Epic Progress:</strong> Track epic completion rates</li>
+            <li><strong>Trend Analysis:</strong> See how ticket metrics change over time</li>
+            <li><strong>Customer Impact:</strong> Understand which customers are most affected</li>
+        </ul>
+
+        <h3>How to Generate Reports</h3>
+        <div class="step">
+            <p>1. Load tickets using search or JQL query</p>
+            <p>2. Go to the "Visual Reports" tab</p>
+            <p>3. Click "Generate AI Insights" to create intelligent reports</p>
+            <p>4. Explore different chart types and views</p>
+            <p>5. Export reports as needed</p>
+        </div>
+
+        <h2 id="settings">⚙️ Settings & Configuration</h2>
+
+        <h3>Jira Settings</h3>
+        <ul>
+            <li><strong>Jira URL:</strong> Your Jira instance URL</li>
+            <li><strong>Email:</strong> Your Jira account email</li>
+            <li><strong>API Token:</strong> Authentication token for API access</li>
+        </ul>
+
+        <h3>AI Settings</h3>
+        <ul>
+            <li><strong>Provider:</strong> Choose between Gemini, OpenAI, Claude, or Ollama</li>
+            <li><strong>Model:</strong> Select the specific AI model to use</li>
+            <li><strong>API Keys:</strong> Enter your API keys for the chosen provider</li>
+            <li><strong>Temperature:</strong> Control AI creativity (0.0 = focused, 1.0 = creative)</li>
+            <li><strong>Token Size:</strong> Set maximum tokens for AI responses</li>
+        </ul>
+
+        <h3>Display Settings</h3>
+        <ul>
+            <li><strong>Refresh Interval:</strong> How often to refresh data</li>
+            <li><strong>Results per Page:</strong> Number of tickets to show per page</li>
+            <li><strong>Theme:</strong> Choose your preferred color scheme</li>
+        </ul>
+
+        <h2 id="troubleshooting">🔧 Troubleshooting</h2>
+
+        <h3>Common Issues</h3>
+        
+        <div class="warning">
+            <h4>⚠️ Can't Connect to Jira</h4>
+            <p><strong>Solution:</strong></p>
+            <ul>
+                <li>Check your Jira URL is correct (include https://)</li>
+                <li>Verify your email and API token are correct</li>
+                <li>Make sure your API token hasn't expired</li>
+                <li>Check if your Jira instance is accessible</li>
+            </ul>
+        </div>
+
+        <div class="warning">
+            <h4>⚠️ AI Analysis Not Working</h4>
+            <p><strong>Solution:</strong></p>
+            <ul>
+                <li>Check your AI provider API key is valid</li>
+                <li>Verify you have sufficient API credits</li>
+                <li>Try switching to a different AI model</li>
+                <li>Check your internet connection</li>
+            </ul>
+        </div>
+
+        <div class="warning">
+            <h4>⚠️ Slow Performance</h4>
+            <p><strong>Solution:</strong></p>
+            <ul>
+                <li>Reduce the number of tickets analyzed at once</li>
+                <li>Use more specific JQL queries</li>
+                <li>Clear browser cache and restart Chrome</li>
+                <li>Check if other extensions are conflicting</li>
+            </ul>
+        </div>
+
+        <h2 id="tips">💡 Tips & Best Practices</h2>
+
+        <h3>Getting Better Results</h3>
+        <div class="tip">
+            <strong>🎯 Use Specific JQL Queries:</strong><br>
+            Instead of loading all tickets, use specific filters like "project = PROJ AND status = 'In Progress'" to get focused results.
+        </div>
+
+        <div class="tip">
+            <strong>📊 Analyze Related Tickets Together:</strong><br>
+            Group related tickets (same component, assignee, or epic) for better pattern recognition.
+        </div>
+
+        <div class="tip">
+            <strong>🔄 Regular Analysis:</strong><br>
+            Run analysis regularly (weekly or bi-weekly) to catch issues early and track progress.
+        </div>
+
+        <div class="tip">
+            <strong>📈 Use Bookmarks:</strong><br>
+            Save frequently used JQL queries as bookmarks for quick access.
+        </div>
+
+        <h3>Keyboard Shortcuts</h3>
+        <ul>
+            <li><strong>Ctrl/Cmd + Enter:</strong> Execute search</li>
+            <li><strong>Ctrl/Cmd + A:</strong> Select all tickets</li>
+            <li><strong>Escape:</strong> Close modals and panels</li>
+            <li><strong>Ctrl/Cmd + S:</strong> Save current analysis</li>
+        </ul>
+
+        <h3>Export Options</h3>
+        <p>You can export your data in multiple formats:</p>
+        <ul>
+            <li><strong>CSV:</strong> For spreadsheet analysis</li>
+            <li><strong>JSON:</strong> For technical integration</li>
+            <li><strong>Excel:</strong> For detailed reporting</li>
+            <li><strong>Markdown:</strong> For documentation</li>
+        </ul>
+
+        <h2>🆘 Need More Help?</h2>
+        <p>If you're still having issues or need additional features:</p>
+        <ul>
+            <li>Check the extension's GitHub repository for updates</li>
+            <li>Report bugs through the Chrome Web Store</li>
+            <li>Share feedback to help improve the extension</li>
+        </ul>
+
+        <div class="tip">
+            <strong>💫 Pro Tip:</strong><br>
+            The AI gets better results when you provide context. Instead of just analyzing tickets, add comments about what you're looking for or what problems you're trying to solve.
+        </div>
+
+        <hr style="margin: 40px 0; border: none; border-top: 1px solid #e2e8f0;">
+        
+        <p style="text-align: center; color: #64748b; margin-top: 40px;">
+            <strong>Jira Compass v1.0.2</strong><br>
+            AI-powered Jira analysis for smarter project management decisions
+        </p>
+    </div>
+</body>
+</html> 
