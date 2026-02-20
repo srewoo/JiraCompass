@@ -7,7 +7,8 @@ module.exports = {
   mode: 'production',
   entry: {
     // Correctly define entry points
-    popup: './index.js', 
+    popup: './index.js',
+    sidepanel: './sidepanel.js',
     background: './background.js',
     content: './content.js'
   },
@@ -38,18 +39,21 @@ module.exports = {
     new HtmlWebpackPlugin({
       template: './popup.html',
       filename: 'popup.html',
-      // Ensure only the popup script is injected into popup.html
       chunks: ['popup'] 
+    }),
+    new HtmlWebpackPlugin({
+      template: './sidepanel.html',
+      filename: 'sidepanel.html',
+      chunks: ['sidepanel'] 
     }),
     new CopyWebpackPlugin({
       patterns: [
         { from: 'manifest.json', to: 'manifest.json' },
         { from: 'help.html', to: 'help.html' },
-        // 2. Updated the images pattern to not fail if the directory is missing
         { 
           from: 'images', 
           to: 'images',
-          noErrorOnMissing: true // This prevents the build from failing
+          noErrorOnMissing: true
         },
       ],
     }),

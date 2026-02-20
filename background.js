@@ -29,6 +29,42 @@ chrome.runtime.onInstalled.addListener(() => {
       }
     });
   });
+
+  // Handle extension icon click to toggle floating panel
+  chrome.action.onClicked.addListener((tab) => {
+    if (tab.url && tab.url.includes('atlassian.net')) {
+      // On Jira pages: toggle the floating panel via content script
+      chrome.tabs.sendMessage(tab.id, { action: 'togglePanel' }, (response) => {
+        if (chrome.runtime.lastError) {
+          // Content script not loaded yet — inject it, then toggle
+          console.log('Content script not found, injecting...');
+          chrome.scripting.executeScript({
+            target: { tabId: tab.id },
+            files: ['content.js']
+          }, () => {
+            if (chrome.runtime.lastError) {
+              console.error('Failed to inject content script:', chrome.runtime.lastError);
+            } else {
+              // Give it a moment to initialize, then toggle
+              setTimeout(() => {
+                chrome.tabs.sendMessage(tab.id, { action: 'togglePanel' });
+              }, 300);
+            }
+          });
+        } else {
+          console.log('Panel toggled via content script');
+        }
+      });
+    } else {
+      // On non-Jira pages: open the panel in a popup window
+      chrome.windows.create({
+        url: chrome.runtime.getURL('sidepanel.html'),
+        type: 'popup',
+        width: 460,
+        height: 700
+      });
+    }
+  });
   
   // Listener for messages from other parts of the extension
   chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
