@@ -3775,41 +3775,37 @@ ${ticketSummaries}`;
         {/* New Widgets Row 1 - Data Quality & Coverage (hidden for epics) */}
         {!isEpicMode && <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* RCA Missing Widget */}
-            <div className="bg-white p-4 rounded-xl shadow-md border-l-4 border-red-400">
-                <h3 className="font-semibold mb-3 flex items-center gap-2 text-red-700">
-                    <div className="w-3 h-3 bg-red-400 rounded-full"></div>
-                    RCA Missing
-                </h3>
-                {(() => {
-                    // Deduplicate tickets by ID
-                    const uniqueTickets = [...new Map(tickets.map(t => [t.id, t])).values()];
-                    const missingRCA = uniqueTickets.filter(t =>
-                        !t.rca ||
-                        t.rca.trim() === '' ||
-                        t.rca === 'Unable to determine' ||
-                        t.rca === 'Unknown' ||
-                        !t.analysis ||
-                        t.analysis.trim() === '' ||
-                        t.analysisStatus === 'failed' ||
-                        t.analysisStatus === 'unknown' ||
-                        t.analysisStatus === undefined
-                    );
-                    const totalTickets = uniqueTickets.length;
-                    const percentage = totalTickets > 0 ? ((missingRCA.length / totalTickets) * 100).toFixed(1) : 0;
-                    
-                    return (
+            {(() => {
+                const uniqueTickets = [...new Map(tickets.map(t => [t.id, t])).values()];
+                const missingRCA = uniqueTickets.filter(t =>
+                    !t.rca || t.rca.trim() === '' || t.rca === 'Unable to determine' || t.rca === 'Unknown' ||
+                    !t.analysis || t.analysis.trim() === '' ||
+                    t.analysisStatus === 'failed' || t.analysisStatus === 'unknown' || t.analysisStatus === undefined
+                );
+                const totalTickets = uniqueTickets.length;
+                const percentage = totalTickets > 0 ? ((missingRCA.length / totalTickets) * 100).toFixed(1) : 0;
+                const pctNum = Number(percentage);
+                const color = pctNum === 0 ? 'green' : pctNum < 100 ? 'amber' : 'red';
+                const borderCls = { green: 'border-green-400', amber: 'border-amber-400', red: 'border-red-400' }[color];
+                const headCls = { green: 'text-green-700', amber: 'text-amber-700', red: 'text-red-700' }[color];
+                const dotCls = { green: 'bg-green-400', amber: 'bg-amber-400', red: 'bg-red-400' }[color];
+                const numCls = { green: 'text-green-600', amber: 'text-amber-600', red: 'text-red-600' }[color];
+                const badgeCls = { green: 'text-green-500 bg-green-50', amber: 'text-amber-500 bg-amber-50', red: 'text-red-500 bg-red-50' }[color];
+                const barBgCls = { green: 'bg-green-100', amber: 'bg-amber-100', red: 'bg-red-100' }[color];
+                const barCls = { green: 'bg-green-400', amber: 'bg-amber-400', red: 'bg-red-400' }[color];
+                return (
+                    <div className={`bg-white p-4 rounded-xl shadow-md border-l-4 ${borderCls}`}>
+                        <h3 className={`font-semibold mb-3 flex items-center gap-2 ${headCls}`}>
+                            <div className={`w-3 h-3 ${dotCls} rounded-full`}></div>
+                            RCA Missing
+                        </h3>
                         <div className="space-y-3">
                             <div className="flex items-center justify-between">
-                                <span className="text-2xl font-bold text-red-600">{missingRCA.length}</span>
-                                <span className="text-sm text-red-500 bg-red-50 px-2 py-1 rounded">
-                                    {percentage}% of total
-                                </span>
+                                <span className={`text-2xl font-bold ${numCls}`}>{missingRCA.length}</span>
+                                <span className={`text-sm ${badgeCls} px-2 py-1 rounded`}>{percentage}% of total</span>
                             </div>
-                            <div className="w-full bg-red-100 rounded-full h-2">
-                                <div 
-                                    className="bg-red-400 h-2 rounded-full transition-all duration-500" 
-                                    style={{width: `${percentage}%`}}
-                                ></div>
+                            <div className={`w-full ${barBgCls} rounded-full h-2`}>
+                                <div className={`${barCls} h-2 rounded-full transition-all duration-500`} style={{width: `${percentage}%`}}></div>
                             </div>
                             <div className="text-xs text-slate-600">
                                 {missingRCA.length > 0 ? (
@@ -3817,113 +3813,105 @@ ${ticketSummaries}`;
                                         <p className="font-medium">Tickets without RCA:</p>
                                         <div className="max-h-20 overflow-y-auto">
                                             {missingRCA.slice(0, 5).map(ticket => (
-                                                <div key={ticket.id} className="text-red-600 font-mono text-xs">
-                                                    {ticket.id}
-                                                </div>
+                                                <div key={ticket.id} className="text-red-600 font-mono text-xs">{ticket.id}</div>
                                             ))}
-                                            {missingRCA.length > 5 && (
-                                                <div className="text-slate-500">+{missingRCA.length - 5} more...</div>
-                                            )}
+                                            {missingRCA.length > 5 && <div className="text-slate-500">+{missingRCA.length - 5} more...</div>}
                                         </div>
                                     </div>
                                 ) : (
-                                    <p className="text-green-600">✅ All tickets have RCA analysis</p>
+                                    <p className="text-green-600">All tickets have RCA analysis</p>
                                 )}
                             </div>
                         </div>
-                    );
-                })()}
-            </div>
+                    </div>
+                );
+            })()}
 
             {/* Impact Area Coverage Widget */}
-            <div className="bg-white p-4 rounded-xl shadow-md border-l-4 border-orange-400">
-                <h3 className="font-semibold mb-3 flex items-center gap-2 text-orange-700">
-                    <div className="w-3 h-3 bg-orange-400 rounded-full"></div>
-                    Impact Coverage
-                </h3>
-                {(() => {
-                    const uniqueTickets = [...new Map(tickets.map(t => [t.id, t])).values()];
-                    const missingImpact = uniqueTickets.filter(t =>
-                        !t.impact ||
-                        t.impact.trim() === '' ||
-                        t.impact === 'Unknown' ||
-                        t.impact === 'General' ||
-                        !t.analysis ||
-                        t.analysis.trim() === '' ||
-                        t.analysisStatus === 'failed' ||
-                        t.analysisStatus === 'unknown' ||
-                        t.analysisStatus === undefined
-                    );
-                    const totalTickets = uniqueTickets.length;
-                    const percentage = totalTickets > 0 ? ((missingImpact.length / totalTickets) * 100).toFixed(1) : 0;
-                    
-                    return (
+            {(() => {
+                const uniqueTickets = [...new Map(tickets.map(t => [t.id, t])).values()];
+                const missingImpact = uniqueTickets.filter(t =>
+                    !t.impact || t.impact.trim() === '' || t.impact === 'Unknown' || t.impact === 'General' ||
+                    !t.analysis || t.analysis.trim() === '' ||
+                    t.analysisStatus === 'failed' || t.analysisStatus === 'unknown' || t.analysisStatus === undefined
+                );
+                const totalTickets = uniqueTickets.length;
+                const percentage = totalTickets > 0 ? ((missingImpact.length / totalTickets) * 100).toFixed(1) : 0;
+                const pctNum = Number(percentage);
+                const color = pctNum === 0 ? 'green' : pctNum < 100 ? 'amber' : 'red';
+                const borderCls = { green: 'border-green-400', amber: 'border-amber-400', red: 'border-red-400' }[color];
+                const headCls = { green: 'text-green-700', amber: 'text-amber-700', red: 'text-red-700' }[color];
+                const dotCls = { green: 'bg-green-400', amber: 'bg-amber-400', red: 'bg-red-400' }[color];
+                const numCls = { green: 'text-green-600', amber: 'text-amber-600', red: 'text-red-600' }[color];
+                const badgeCls = { green: 'text-green-500 bg-green-50', amber: 'text-amber-500 bg-amber-50', red: 'text-red-500 bg-red-50' }[color];
+                const barBgCls = { green: 'bg-green-100', amber: 'bg-amber-100', red: 'bg-red-100' }[color];
+                const barCls = { green: 'bg-green-400', amber: 'bg-amber-400', red: 'bg-red-400' }[color];
+                return (
+                    <div className={`bg-white p-4 rounded-xl shadow-md border-l-4 ${borderCls}`}>
+                        <h3 className={`font-semibold mb-3 flex items-center gap-2 ${headCls}`}>
+                            <div className={`w-3 h-3 ${dotCls} rounded-full`}></div>
+                            Impact Coverage
+                        </h3>
                         <div className="space-y-3">
                             <div className="flex items-center justify-between">
-                                <span className="text-2xl font-bold text-orange-600">{missingImpact.length}</span>
-                                <span className="text-sm text-orange-500 bg-orange-50 px-2 py-1 rounded">
-                                    {percentage}% unclear
-                                </span>
+                                <span className={`text-2xl font-bold ${numCls}`}>{missingImpact.length}</span>
+                                <span className={`text-sm ${badgeCls} px-2 py-1 rounded`}>{percentage}% unclear</span>
                             </div>
-                            <div className="w-full bg-orange-100 rounded-full h-2">
-                                <div 
-                                    className="bg-orange-400 h-2 rounded-full transition-all duration-500" 
-                                    style={{width: `${percentage}%`}}
-                                ></div>
+                            <div className={`w-full ${barBgCls} rounded-full h-2`}>
+                                <div className={`${barCls} h-2 rounded-full transition-all duration-500`} style={{width: `${percentage}%`}}></div>
                             </div>
                             <div className="text-xs text-slate-600">
                                 {missingImpact.length > 0 ? (
                                     <p>Tickets with unclear impact areas</p>
                                 ) : (
-                                    <p className="text-green-600">✅ All tickets have clear impact areas</p>
+                                    <p className="text-green-600">All tickets have clear impact areas</p>
                                 )}
                             </div>
                         </div>
-                    );
-                })()}
-            </div>
+                    </div>
+                );
+            })()}
 
             {/* Analysis Completeness Widget */}
-            <div className="bg-white p-4 rounded-xl shadow-md border-l-4 border-green-400">
-                <h3 className="font-semibold mb-3 flex items-center gap-2 text-green-700">
-                    <div className="w-3 h-3 bg-green-400 rounded-full"></div>
-                    Analysis Complete
-                </h3>
-                {(() => {
-                    const uniqueTickets = [...new Map(tickets.map(t => [t.id, t])).values()];
-                    const completeAnalysis = uniqueTickets.filter(t =>
-                        // Must have valid RCA
-                        t.rca && t.rca.trim() !== '' && t.rca !== 'Unable to determine' && t.rca !== 'Unknown' &&
-                        // Must have valid Impact
-                        t.impact && t.impact.trim() !== '' && t.impact !== 'Unknown' && t.impact !== 'General' &&
-                        // Must have successful analysis
-                        t.analysis && t.analysis.trim() !== '' &&
-                        t.analysisStatus === 'success'
-                    );
-                    const totalTickets = uniqueTickets.length;
-                    const percentage = totalTickets > 0 ? ((completeAnalysis.length / totalTickets) * 100).toFixed(1) : 0;
-                    
-                    return (
+            {(() => {
+                const uniqueTickets = [...new Map(tickets.map(t => [t.id, t])).values()];
+                const completeAnalysis = uniqueTickets.filter(t =>
+                    t.rca && t.rca.trim() !== '' && t.rca !== 'Unable to determine' && t.rca !== 'Unknown' &&
+                    t.impact && t.impact.trim() !== '' && t.impact !== 'Unknown' && t.impact !== 'General' &&
+                    t.analysis && t.analysis.trim() !== '' && t.analysisStatus === 'success'
+                );
+                const totalTickets = uniqueTickets.length;
+                const percentage = totalTickets > 0 ? ((completeAnalysis.length / totalTickets) * 100).toFixed(1) : 0;
+                const pctNum = Number(percentage);
+                const color = pctNum === 100 ? 'green' : pctNum > 0 ? 'amber' : 'red';
+                const borderCls = { green: 'border-green-400', amber: 'border-amber-400', red: 'border-red-400' }[color];
+                const headCls = { green: 'text-green-700', amber: 'text-amber-700', red: 'text-red-700' }[color];
+                const dotCls = { green: 'bg-green-400', amber: 'bg-amber-400', red: 'bg-red-400' }[color];
+                const numCls = { green: 'text-green-600', amber: 'text-amber-600', red: 'text-red-600' }[color];
+                const badgeCls = { green: 'text-green-500 bg-green-50', amber: 'text-amber-500 bg-amber-50', red: 'text-red-500 bg-red-50' }[color];
+                const barBgCls = { green: 'bg-green-100', amber: 'bg-amber-100', red: 'bg-red-100' }[color];
+                const barCls = { green: 'bg-green-400', amber: 'bg-amber-400', red: 'bg-red-400' }[color];
+                return (
+                    <div className={`bg-white p-4 rounded-xl shadow-md border-l-4 ${borderCls}`}>
+                        <h3 className={`font-semibold mb-3 flex items-center gap-2 ${headCls}`}>
+                            <div className={`w-3 h-3 ${dotCls} rounded-full`}></div>
+                            Analysis Complete
+                        </h3>
                         <div className="space-y-3">
                             <div className="flex items-center justify-between">
-                                <span className="text-2xl font-bold text-green-600">{completeAnalysis.length}</span>
-                                <span className="text-sm text-green-500 bg-green-50 px-2 py-1 rounded">
-                                    {percentage}% complete
-                                </span>
+                                <span className={`text-2xl font-bold ${numCls}`}>{completeAnalysis.length}</span>
+                                <span className={`text-sm ${badgeCls} px-2 py-1 rounded`}>{percentage}% complete</span>
                             </div>
-                            <div className="w-full bg-green-100 rounded-full h-2">
-                                <div 
-                                    className="bg-green-400 h-2 rounded-full transition-all duration-500" 
-                                    style={{width: `${percentage}%`}}
-                                ></div>
+                            <div className={`w-full ${barBgCls} rounded-full h-2`}>
+                                <div className={`${barCls} h-2 rounded-full transition-all duration-500`} style={{width: `${percentage}%`}}></div>
                             </div>
                             <div className="text-xs text-slate-600">
                                 Tickets with both RCA and Impact analysis
                             </div>
                         </div>
-                    );
-                })()}
-            </div>
+                    </div>
+                );
+            })()}
         </div>}
 
         {/* New Widgets Row 2 - Impact Area Distribution & Status Analysis */}
