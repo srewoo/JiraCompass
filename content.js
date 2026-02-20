@@ -303,7 +303,7 @@ function injectStyles() {
       -webkit-backdrop-filter: blur(20px);
       animation: jira-compass-slideIn 0.3s ease-out;
       overflow: hidden;
-      transition: width 0.3s ease, max-height 0.3s ease;
+      transition: width 0.3s ease, height 0.3s ease, max-height 0.3s ease;
     }
 
     #jira-compass-panel.jira-compass-panel-minimized {
@@ -312,6 +312,7 @@ function injectStyles() {
 
     #jira-compass-panel.jira-compass-panel-maximized {
       width: 860px;
+      height: calc(100vh - 40px);
       max-height: calc(100vh - 40px);
     }
 

@@ -7,24 +7,21 @@ export const costTracker = {
     pricing: {
         'Gemini': {
             'gemini-2.0-flash': { input: 0.000075, output: 0.0003 },
-            'gemini-1.5-pro': { input: 0.00125, output: 0.005 },
+            'gemini-2.5-pro': { input: 0.00125, output: 0.01 },
+            'gemini-2.5-flash': { input: 0.000075, output: 0.0003 },
             'default': { input: 0.000075, output: 0.0003 }
         },
         'OpenAI': {
-            'gpt-4o': { input: 0.0025, output: 0.01 },
-            'gpt-4o-mini': { input: 0.00015, output: 0.0006 },
             'gpt-4.1': { input: 0.002, output: 0.008 },
             'gpt-4.1-mini': { input: 0.0004, output: 0.0016 },
             'gpt-4.1-nano': { input: 0.0001, output: 0.0004 },
-            'gpt-4-turbo': { input: 0.01, output: 0.03 },
-            'gpt-3.5-turbo': { input: 0.0005, output: 0.0015 },
-            'default': { input: 0.0025, output: 0.01 }
+            'o3-mini': { input: 0.0011, output: 0.0044 },
+            'default': { input: 0.002, output: 0.008 }
         },
         'Claude': {
-            'claude-3-5-sonnet-20241022': { input: 0.003, output: 0.015 },
-            'claude-3-5-haiku-20241022': { input: 0.0008, output: 0.004 },
-            'claude-3-opus-20240229': { input: 0.015, output: 0.075 },
-            'claude-3-7-sonnet-20250219': { input: 0.003, output: 0.015 },
+            'claude-sonnet-4-20250514': { input: 0.003, output: 0.015 },
+            'claude-haiku-4-20250414': { input: 0.0008, output: 0.004 },
+            'claude-opus-4-20250514': { input: 0.015, output: 0.075 },
             'default': { input: 0.003, output: 0.015 }
         },
         'Ollama': {
@@ -100,6 +97,37 @@ export const costTracker = {
     }
 };
 
+// Send fetch through background.js service worker to avoid CORS
+function proxyFetch(url, fetchOptions) {
+    return new Promise((resolve, reject) => {
+        chrome.runtime.sendMessage({
+            action: 'proxyLLMCall',
+            url,
+            method: fetchOptions.method || 'POST',
+            headers: fetchOptions.headers || {},
+            body: fetchOptions.body
+        }, (response) => {
+            if (chrome.runtime.lastError) {
+                reject(new Error(`Background proxy error: ${chrome.runtime.lastError.message}`));
+                return;
+            }
+            if (!response) {
+                reject(new Error('No response from background proxy'));
+                return;
+            }
+            if (!response.success) {
+                if (response.error) {
+                    reject(new Error(response.error));
+                } else {
+                    reject(new Error(`API call failed with status: ${response.status}. Body: ${response.data}`));
+                }
+                return;
+            }
+            resolve(response.data);
+        });
+    });
+}
+
 function buildStructuredErrorFromProvider(error, provider) {
     const msg = error.message || '';
     if (msg.includes('401') || msg.includes('Unauthorized') || msg.includes('API_KEY_INVALID')) {
@@ -115,7 +143,7 @@ function buildStructuredErrorFromProvider(error, provider) {
 }
 
 async function callGemini(prompt, options) {
-    const { apiKey, model, isJson, trackCost, inputTokens } = options;
+    const { apiKey, model, isJson, trackCost, inputTokens, maxTokens } = options;
     if (!apiKey) {
         throw new JiraError('Gemini API key is missing. Please set it in the settings panel.', ERROR_TYPES.AUTH, { provider: 'Gemini' });
     }
@@ -124,65 +152,61 @@ async function callGemini(prompt, options) {
     const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent?key=${apiKey}`;
     const payload = {
         contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: {
+            maxOutputTokens: maxTokens || 8000
+        }
     };
 
     if (isJson) {
-        payload.generationConfig = {
-            responseMimeType: "application/json",
-            responseSchema: {
-                type: "OBJECT",
-                properties: {
-                    rca: { type: "STRING" },
-                    impact: { type: "STRING" },
-                },
-                required: ["rca", "impact"],
+        payload.generationConfig.responseMimeType = "application/json";
+        payload.generationConfig.responseSchema = {
+            type: "OBJECT",
+            properties: {
+                rca: { type: "STRING" },
+                impact: { type: "STRING" },
             },
+            required: ["rca", "impact"],
         };
     }
 
-    const response = await fetch(apiUrl, {
+    const responseText = await proxyFetch(apiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
     });
 
-    if (!response.ok) {
-        const errorBody = await response.text();
-        throw new Error(`API call failed with status: ${response.status}. Body: ${errorBody}`);
-    }
-
-    const result = await response.json();
+    const result = JSON.parse(responseText);
     if (!result.candidates?.[0]?.content?.parts?.[0]?.text) {
         throw new Error("Invalid response structure from Gemini API");
     }
 
     const text = result.candidates[0].content.parts[0].text;
-    const responseText = isJson ? JSON.parse(text) : text;
+    const parsedResponse = isJson ? JSON.parse(text) : text;
 
     if (trackCost) {
-        const outputTokens = costTracker.estimateTokens(typeof responseText === 'string' ? responseText : JSON.stringify(responseText));
-        const costEntry = costTracker.addCost('Gemini', selectedModel, inputTokens, outputTokens, prompt, typeof responseText === 'string' ? responseText : JSON.stringify(responseText));
-        return { response: responseText, cost: costEntry };
+        const outputTokens = costTracker.estimateTokens(typeof parsedResponse === 'string' ? parsedResponse : JSON.stringify(parsedResponse));
+        const costEntry = costTracker.addCost('Gemini', selectedModel, inputTokens, outputTokens, prompt, typeof parsedResponse === 'string' ? parsedResponse : JSON.stringify(parsedResponse));
+        return { response: parsedResponse, cost: costEntry };
     }
 
-    return responseText;
+    return parsedResponse;
 }
 
 async function callOpenAI(prompt, options) {
-    const { openAIApiKey, model, trackCost, inputTokens } = options;
+    const { openAIApiKey, model, trackCost, inputTokens, maxTokens } = options;
     if (!openAIApiKey) {
         throw new JiraError('OpenAI API key is missing. Please set it in the settings panel.', ERROR_TYPES.AUTH, { provider: 'OpenAI' });
     }
 
-    const selectedModel = model || 'gpt-4o';
+    const selectedModel = model || 'gpt-4.1';
     const payload = {
         model: selectedModel,
         messages: [{ role: "user", content: prompt }],
         temperature: 0.2,
-        max_tokens: 8000,
+        max_tokens: maxTokens || 8000,
     };
 
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    const responseText = await proxyFetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -191,42 +215,37 @@ async function callOpenAI(prompt, options) {
         body: JSON.stringify(payload),
     });
 
-    if (!response.ok) {
-        const errorBody = await response.text();
-        throw new Error(`OpenAI API call failed with status: ${response.status}. Body: ${errorBody}`);
-    }
-
-    const result = await response.json();
+    const result = JSON.parse(responseText);
     if (!result.choices?.[0]?.message?.content) {
         throw new Error("Invalid response structure from OpenAI API");
     }
 
-    const responseText = result.choices[0].message.content.trim();
+    const content = result.choices[0].message.content.trim();
 
     if (trackCost) {
         const actualInputTokens = result.usage?.prompt_tokens || inputTokens;
-        const actualOutputTokens = result.usage?.completion_tokens || costTracker.estimateTokens(responseText);
-        const costEntry = costTracker.addCost('OpenAI', selectedModel, actualInputTokens, actualOutputTokens, prompt, responseText);
-        return { response: responseText, cost: costEntry };
+        const actualOutputTokens = result.usage?.completion_tokens || costTracker.estimateTokens(content);
+        const costEntry = costTracker.addCost('OpenAI', selectedModel, actualInputTokens, actualOutputTokens, prompt, content);
+        return { response: content, cost: costEntry };
     }
 
-    return responseText;
+    return content;
 }
 
 async function callClaude(prompt, options) {
-    const { claudeApiKey, model, trackCost, inputTokens } = options;
+    const { claudeApiKey, model, trackCost, inputTokens, maxTokens } = options;
     if (!claudeApiKey) {
         throw new JiraError('Claude API key is missing. Please set it in the settings panel.', ERROR_TYPES.AUTH, { provider: 'Claude' });
     }
 
-    const selectedModel = model || 'claude-3-5-sonnet-20241022';
+    const selectedModel = model || 'claude-sonnet-4-20250514';
     const payload = {
         model: selectedModel,
-        max_tokens: 8000,
+        max_tokens: maxTokens || 8000,
         messages: [{ role: "user", content: prompt }]
     };
 
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
+    const responseText = await proxyFetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: {
             'x-api-key': claudeApiKey,
@@ -236,36 +255,37 @@ async function callClaude(prompt, options) {
         body: JSON.stringify(payload),
     });
 
-    if (!response.ok) {
-        const errorBody = await response.text();
-        throw new Error(`Claude API call failed with status: ${response.status}. Body: ${errorBody}`);
-    }
-
-    const result = await response.json();
+    const result = JSON.parse(responseText);
     if (!result.content?.length) {
         throw new Error("Invalid response structure from Claude API");
     }
 
-    const responseText = result.content.map(block => block.text).join(' ').trim();
+    const content = result.content.map(block => block.text).join(' ').trim();
 
     if (trackCost) {
         const actualInputTokens = result.usage?.input_tokens || inputTokens;
-        const actualOutputTokens = result.usage?.output_tokens || costTracker.estimateTokens(responseText);
-        const costEntry = costTracker.addCost('Claude', selectedModel, actualInputTokens, actualOutputTokens, prompt, responseText);
-        return { response: responseText, cost: costEntry };
+        const actualOutputTokens = result.usage?.output_tokens || costTracker.estimateTokens(content);
+        const costEntry = costTracker.addCost('Claude', selectedModel, actualInputTokens, actualOutputTokens, prompt, content);
+        return { response: content, cost: costEntry };
     }
 
-    return responseText;
+    return content;
 }
 
 async function callOllama(prompt, options) {
-    const { model, trackCost, inputTokens } = options;
+    const { model, trackCost, inputTokens, maxTokens } = options;
     const selectedModel = model || 'llama3';
 
+    // Ollama runs locally — no CORS issue, call directly
     const response = await fetch('http://localhost:11434/api/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt, model: selectedModel, stream: false })
+        body: JSON.stringify({
+            prompt,
+            model: selectedModel,
+            stream: false,
+            options: maxTokens ? { num_predict: maxTokens } : undefined
+        })
     });
 
     if (!response.ok) {
@@ -273,19 +293,19 @@ async function callOllama(prompt, options) {
     }
 
     const result = await response.json();
-    const responseText = result.response || result.text || JSON.stringify(result);
+    const content = result.response || result.text || JSON.stringify(result);
 
     if (trackCost) {
-        const outputTokens = costTracker.estimateTokens(responseText);
-        const costEntry = costTracker.addCost('Ollama', selectedModel, inputTokens, outputTokens, prompt, responseText);
-        return { response: responseText, cost: costEntry };
+        const outputTokens = costTracker.estimateTokens(content);
+        const costEntry = costTracker.addCost('Ollama', selectedModel, inputTokens, outputTokens, prompt, content);
+        return { response: content, cost: costEntry };
     }
 
-    return responseText;
+    return content;
 }
 
 export async function callLLM(prompt, options = {}) {
-    const { provider, trackCost = true } = options;
+    const { provider, trackCost = true, tokenSize } = options;
 
     if (!prompt || typeof prompt !== 'string' || prompt.trim().length === 0) {
         log.error('Invalid prompt for LLM call', { prompt });
@@ -298,7 +318,12 @@ export async function callLLM(prompt, options = {}) {
     }
 
     const inputTokens = costTracker.estimateTokens(prompt);
-    const callOptions = { ...options, inputTokens, trackCost };
+    const callOptions = {
+        ...options,
+        inputTokens,
+        trackCost,
+        maxTokens: tokenSize || options.maxTokens || 8000
+    };
 
     try {
         switch (provider) {

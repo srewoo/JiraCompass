@@ -19,14 +19,16 @@ export const ERROR_TYPES = {
 
 const JIRA_SEARCH_FIELDS = [
     'summary', 'description', 'comment', 'status',
-    'priority', 'created', 'assignee'
+    'priority', 'created', 'assignee', 'resolutiondate',
+    'issuetype', 'project', 'labels', 'storyPoints',
+    'customfield_10016'
 ].join(',');
 
 const JIRA_TICKET_FIELDS = [
     'summary', 'description', 'comment', 'status', 'priority',
     'created', 'assignee', 'issuetype', 'customfield_10014',
     'subtasks', 'issuelinks', 'project', 'labels', 'fixVersions',
-    'components', 'storyPoints', 'customfield_10016'
+    'components', 'storyPoints', 'customfield_10016', 'resolutiondate'
 ].join(',');
 
 function buildAuthHeader(email, token) {
