@@ -1,4 +1,5 @@
-import { log } from './utils';
+import { log } from './utils.js';
+import { fieldMapFrom, DEFAULT_FIELD_MAP } from './reports/metrics.js';
 
 export class JiraError extends Error {
     constructor(message, type, details) {
@@ -19,16 +20,17 @@ export const ERROR_TYPES = {
 
 const JIRA_SEARCH_FIELDS = [
     'summary', 'description', 'comment', 'status',
-    'priority', 'created', 'assignee', 'resolutiondate',
-    'issuetype', 'project', 'labels', 'storyPoints',
-    'customfield_10016'
+    'priority', 'created', 'updated', 'assignee', 'reporter', 'resolutiondate',
+    'issuetype', 'project', 'labels', 'components', 'fixVersions',
+    'environment', 'issuelinks',
+    // Site-specific story points / sprint / flagged ids are added from getFieldMap().
 ].join(',');
 
 const JIRA_TICKET_FIELDS = [
     'summary', 'description', 'comment', 'status', 'priority',
     'created', 'assignee', 'issuetype', 'customfield_10014',
     'subtasks', 'issuelinks', 'project', 'labels', 'fixVersions',
-    'components', 'storyPoints', 'customfield_10016', 'resolutiondate'
+    'components', 'resolutiondate'
 ].join(',');
 
 function buildAuthHeader(email, token) {
@@ -40,7 +42,8 @@ function handleJiraErrorResponse(response, errorBody, context = {}) {
 
     try {
         const errorJson = JSON.parse(errorBody);
-        errorMessage = errorJson.errorMessages?.join(', ') || errorMessage;
+        const fieldErrors = Object.entries(errorJson.errors || {}).map(([field, msg]) => `${field}: ${msg}`);
+        errorMessage = [...(errorJson.errorMessages || []), ...fieldErrors].join(', ') || errorMessage;
     } catch (_) {
         errorMessage += ` - ${errorBody}`;
     }
@@ -98,7 +101,7 @@ function handleNetworkError(error) {
  * Migrated from the deprecated /rest/api/3/search endpoint per:
  * https://developer.atlassian.com/changelog/#CHANGE-2046
  */
-export async function fetchJiraTickets({ jiraUrl, email, token, jql, cache }) {
+export async function fetchJiraTickets({ jiraUrl, email, token, jql, cache, expand = '', limit = Infinity, extraFields = [] }) {
     if (!jiraUrl || !email || !token) {
         throw new JiraError(
             'Jira URL, email, or token missing in settings.',
@@ -108,7 +111,7 @@ export async function fetchJiraTickets({ jiraUrl, email, token, jql, cache }) {
     }
 
     if (cache) {
-        const cacheKey = `tickets_${jql}`;
+        const cacheKey = `tickets_${jql}_${expand}_${limit}_${extraFields}`;
         const cached = cache.get(cacheKey);
         if (cached) {
             log.debug('Using cached tickets');
@@ -116,6 +119,8 @@ export async function fetchJiraTickets({ jiraUrl, email, token, jql, cache }) {
         }
     }
 
+    const fieldMap = await getFieldMap({ jiraUrl, email, token });
+    const siteFields = [fieldMap.storyPoints, fieldMap.sprint, fieldMap.flagged].filter(Boolean);
     const normalizedUrl = jiraUrl.replace(/\/$/, '');
     const apiUrl = `${normalizedUrl}/rest/api/3/search/jql`;
     const headers = {
@@ -127,13 +132,14 @@ export async function fetchJiraTickets({ jiraUrl, email, token, jql, cache }) {
     let allIssues = [];
     let nextPageToken = null;
     let isLast = false;
-    const maxResults = 100;
+    const maxResults = Math.min(100, limit);
 
     try {
-        while (!isLast) {
+        while (!isLast && allIssues.length < limit) {
             let url = `${apiUrl}?jql=${encodeURIComponent(jql)}` +
-                       `&fields=${JIRA_SEARCH_FIELDS}` +
-                       `&maxResults=${maxResults}`;
+                       `&fields=${[...new Set([JIRA_SEARCH_FIELDS, ...siteFields, ...extraFields])].join(',')}` +
+                       `&maxResults=${maxResults}` +
+                       (expand ? `&expand=${encodeURIComponent(expand)}` : '');
 
             if (nextPageToken) {
                 url += `&nextPageToken=${encodeURIComponent(nextPageToken)}`;
@@ -156,11 +162,12 @@ export async function fetchJiraTickets({ jiraUrl, email, token, jql, cache }) {
             log.debug(`Fetched page: ${issues.length} issues (total so far: ${allIssues.length})`);
         }
 
+        allIssues.forEach(i => aliasStoryPoints(i, fieldMap));
         if (cache) {
-            cache.set(`tickets_${jql}`, allIssues);
+            cache.set(`tickets_${jql}_${expand}_${limit}_${extraFields}`, allIssues);
         }
 
-        return allIssues;
+        return allIssues.slice(0, limit);
     } catch (error) {
         handleNetworkError(error);
     }
@@ -175,8 +182,10 @@ export async function fetchJiraTicket({ jiraUrl, email, token, ticketKey }) {
         );
     }
 
+    const fieldMap = await getFieldMap({ jiraUrl, email, token });
     const normalizedUrl = jiraUrl.replace(/\/$/, '');
-    const apiUrl = `${normalizedUrl}/rest/api/3/issue/${ticketKey}?fields=${JIRA_TICKET_FIELDS}`;
+    const fields = [JIRA_TICKET_FIELDS, fieldMap.storyPoints].filter(Boolean).join(',');
+    const apiUrl = `${normalizedUrl}/rest/api/3/issue/${encodeURIComponent(ticketKey)}?fields=${fields}`;
 
     try {
         const response = await fetch(apiUrl, {
@@ -193,7 +202,7 @@ export async function fetchJiraTicket({ jiraUrl, email, token, ticketKey }) {
             handleJiraErrorResponse(response, errorBody, { ticketKey });
         }
 
-        return await response.json();
+        return aliasStoryPoints(await response.json(), fieldMap);
     } catch (error) {
         handleNetworkError(error);
     }
@@ -208,7 +217,8 @@ export async function fetchEpicChildren({ jiraUrl, email, token, epicKey, cache 
         );
     }
 
-    const jql = `parent = "${epicKey}" OR "Epic Link" = "${epicKey}" ORDER BY created ASC`;
+    const key = escapeJql(epicKey);
+    const jql = `parent = "${key}" OR "Epic Link" = "${key}" ORDER BY created ASC`;
 
     try {
         return await fetchJiraTickets({ jiraUrl, email, token, jql, cache });
@@ -235,6 +245,7 @@ export function calculateEpicProgress(childTickets) {
         };
     }
 
+    // Status category is workflow-independent; names are only a fallback for issues without one.
     const doneStatuses = ['done', 'closed', 'resolved', 'complete', 'completed'];
     const inProgressStatuses = ['in progress', 'in review', 'review', 'testing', 'in development'];
 
@@ -246,14 +257,17 @@ export function calculateEpicProgress(childTickets) {
 
     for (const ticket of childTickets) {
         const status = (ticket.fields?.status?.name || '').toLowerCase();
-        const sp = ticket.fields?.customfield_10016 || ticket.fields?.storyPoints || 0;
+        const category = ticket.fields?.status?.statusCategory?.key;
+        const sp = Number(ticket.fields?.storyPoints ?? ticket.fields?.customfield_10016) || 0;
 
         totalSP += sp;
 
-        if (doneStatuses.some(s => status.includes(s))) {
+        const isDone = category ? category === 'done' : doneStatuses.some(s => status.includes(s));
+        const isInProgress = category ? category === 'indeterminate' : inProgressStatuses.some(s => status.includes(s));
+        if (isDone) {
             completed++;
             completedSP += sp;
-        } else if (inProgressStatuses.some(s => status.includes(s))) {
+        } else if (isInProgress) {
             inProgress++;
         } else {
             todo++;
@@ -271,4 +285,183 @@ export function calculateEpicProgress(childTickets) {
         totalStoryPoints: totalSP,
         completedStoryPoints: completedSP
     };
+}
+
+let fieldMapCache = null;
+/** Story points / sprint / flagged / severity ids differ per Jira site; discovered once per site per session. */
+export async function getFieldMap(creds) {
+    if (!fieldMapCache || fieldMapCache.site !== creds.jiraUrl) {
+        const map = await fetchFields({ jiraUrl: creds.jiraUrl, email: creds.email, token: creds.token })
+            .then(fieldMapFrom)
+            .catch(() => ({ ...DEFAULT_FIELD_MAP }));
+        fieldMapCache = { site: creds.jiraUrl, map };
+    }
+    return fieldMapCache.map;
+}
+
+/** Copies this site's story points value to fields.storyPoints so callers need not know the custom field id. */
+export function aliasStoryPoints(issue, fieldMap) {
+    const f = issue?.fields;
+    if (f && fieldMap?.storyPoints && f[fieldMap.storyPoints] != null) f.storyPoints = f[fieldMap.storyPoints];
+    return issue;
+}
+
+// --- Generic authenticated request (Jira REST, Agile, Confluence share the same site + token) ---
+
+function requireCreds({ jiraUrl, email, token }) {
+    if (!jiraUrl || !email || !token) {
+        throw new JiraError(
+            'Jira URL, email, or token missing in settings.',
+            ERROR_TYPES.INVALID_INPUT,
+            { missing: { jiraUrl: !jiraUrl, email: !email, token: !token } }
+        );
+    }
+}
+
+export async function jiraRequest(creds, path, { method = 'GET', body, headers = {}, context } = {}) {
+    requireCreds(creds);
+    const url = `${creds.jiraUrl.replace(/\/$/, '')}${path}`;
+    const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+    try {
+        const response = await fetch(url, {
+            method,
+            mode: 'cors',
+            headers: {
+                'Authorization': buildAuthHeader(creds.email, creds.token),
+                'Accept': 'application/json',
+                ...(body && !isForm ? { 'Content-Type': 'application/json' } : {}),
+                ...headers,
+            },
+            body: body == null ? undefined : (isForm ? body : JSON.stringify(body)),
+        });
+        if (!response.ok) {
+            handleJiraErrorResponse(response, await response.text(), context);
+        }
+        return response.status === 204 ? null : await response.json();
+    } catch (error) {
+        handleNetworkError(error);
+    }
+}
+
+export async function fetchBoards(creds, projectKey) {
+    const q = projectKey ? `&projectKeyOrId=${encodeURIComponent(projectKey)}` : '';
+    const data = await jiraRequest(creds, `/rest/agile/1.0/board?maxResults=50${q}`);
+    return data?.values || [];
+}
+
+/** Most recent first: active, then closed sprints. */
+export async function fetchSprints(creds, boardId) {
+    const data = await jiraRequest(creds, `/rest/agile/1.0/board/${boardId}/sprint?state=active,closed&maxResults=50`);
+    const sprints = data?.values || [];
+    // Agile API returns oldest first and pages at 50; if more exist, fetch the last page.
+    if (data && !data.isLast && data.total > 50) {
+        const tail = await jiraRequest(creds, `/rest/agile/1.0/board/${boardId}/sprint?state=active,closed&startAt=${data.total - 50}&maxResults=50`);
+        return (tail?.values || []).reverse();
+    }
+    return sprints.reverse();
+}
+
+export async function fetchProjectVersions(creds, projectKey) {
+    const data = await jiraRequest(creds, `/rest/api/3/project/${encodeURIComponent(projectKey)}/versions`);
+    return (data || []).sort((a, b) => (b.releaseDate || '9999').localeCompare(a.releaseDate || '9999'));
+}
+
+export async function fetchProjectComponents(creds, projectKey) {
+    const data = await jiraRequest(creds, `/rest/api/3/project/${encodeURIComponent(projectKey)}/components`);
+    return (data || []).map(c => c.name);
+}
+
+export async function countIssues(creds, jql) {
+    const data = await jiraRequest(creds, '/rest/api/3/search/approximate-count', { method: 'POST', body: { jql } });
+    return data?.count ?? 0;
+}
+
+export async function createJiraIssue(creds, fields) {
+    return jiraRequest(creds, '/rest/api/3/issue', { method: 'POST', body: { fields } });
+}
+
+export async function addAttachment(creds, issueKey, file) {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    return jiraRequest(creds, `/rest/api/3/issue/${encodeURIComponent(issueKey)}/attachments`, {
+        method: 'POST', body: form, headers: { 'X-Atlassian-Token': 'no-check' },
+    });
+}
+
+/** Creates a page via Confluence REST v1 (space key, storage-format XHTML). */
+export async function createConfluencePage(creds, { spaceKey, title, html, parentId }) {
+    const body = {
+        type: 'page',
+        title,
+        space: { key: spaceKey },
+        body: { storage: { value: html, representation: 'storage' } },
+        ...(parentId ? { ancestors: [{ id: String(parentId) }] } : {}),
+    };
+    const page = await jiraRequest(creds, '/wiki/rest/api/content', { method: 'POST', body });
+    return { id: page.id, url: `${creds.jiraUrl.replace(/\/$/, '')}/wiki${page._links?.webui || ''}` };
+}
+
+export function escapeJql(value) {
+    return String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+}
+
+/** Jira's own parser; returns error strings, empty when the query is valid for this site. */
+export async function validateJql(creds, jql) {
+    const data = await jiraRequest(creds, '/rest/api/3/jql/parse?validation=strict', {
+        method: 'POST', body: { queries: [jql] },
+    });
+    return data?.queries?.[0]?.errors || [];
+}
+
+export async function fetchFields(creds) {
+    return (await jiraRequest(creds, '/rest/api/3/field')) || [];
+}
+
+/**
+ * Jira's own sprint report: what was completed at close, added mid-sprint, and removed ("punted").
+ * Undocumented GreenHopper endpoint used by Jira's UI; callers must fall back when it fails.
+ */
+export async function fetchSprintReport(creds, boardId, sprintId) {
+    const data = await jiraRequest(creds, `/rest/greenhopper/1.0/rapid/charts/sprintreport?rapidViewId=${Number(boardId)}&sprintId=${Number(sprintId)}`);
+    const c = data?.contents;
+    if (!c) throw new Error('Sprint report unavailable');
+    const pts = (i) => Number(i.currentEstimateStatistic?.statFieldValue?.value ?? i.estimateStatistic?.statFieldValue?.value ?? 0) || 0;
+    return {
+        completedKeys: new Set((c.completedIssues || []).map(i => i.key)),
+        addedKeys: new Set(Object.keys(c.issueKeysAddedDuringSprint || {})),
+        removed: (c.puntedIssues || []).map(i => ({ key: i.key, summary: i.summary || '', storyPoints: pts(i) })),
+    };
+}
+
+/** Full changelog for one issue (search results truncate long histories). */
+export async function fetchIssueChangelog(creds, issueKey) {
+    const histories = [];
+    for (let startAt = 0; ; startAt += 100) {
+        const page = await jiraRequest(creds, `/rest/api/3/issue/${encodeURIComponent(issueKey)}/changelog?startAt=${startAt}&maxResults=100`);
+        histories.push(...(page?.values || []));
+        if (!page || page.isLast || !page.values?.length) return histories;
+    }
+}
+
+/** The board's own estimation field (Story Points vs Story point estimate vs custom). */
+export async function fetchBoardEstimationField(creds, boardId) {
+    const data = await jiraRequest(creds, `/rest/agile/1.0/board/${Number(boardId)}/configuration`);
+    return data?.estimation?.field?.fieldId || null;
+}
+
+export async function fetchCreateIssueTypes(creds, projectKey) {
+    const data = await jiraRequest(creds, `/rest/api/3/issue/createmeta/${encodeURIComponent(projectKey)}/issuetypes?maxResults=100`);
+    return data?.issueTypes || data?.values || [];
+}
+
+/** Fields on the create screen for a project + issue type: [{ fieldId, name, required, allowedValues }]. */
+export async function fetchCreateFields(creds, projectKey, issueTypeId) {
+    const data = await jiraRequest(creds, `/rest/api/3/issue/createmeta/${encodeURIComponent(projectKey)}/issuetypes/${encodeURIComponent(issueTypeId)}?maxResults=200`);
+    return data?.fields || data?.values || [];
+}
+
+export async function createIssueLink(creds, { fromKey, toKey, type = 'Relates' }) {
+    return jiraRequest(creds, '/rest/api/3/issueLink', {
+        method: 'POST', body: { type: { name: type }, inwardIssue: { key: fromKey }, outwardIssue: { key: toKey } },
+    });
 }

@@ -439,19 +439,12 @@ if (document.readyState === 'loading') {
   init();
 }
 
-// Listen for messages from popup or background script
+// Listen for messages from the background script.
+// The panel reads the current issue key from the tab URL (see reportUi.js) and fetches it via the API,
+// so nothing here scrapes Jira's DOM, which changes with every Atlassian redesign.
 chrome.runtime.onMessage.addListener(
   function(request, sender, sendResponse) {
-    if (request.action === "getTicketData") {
-      const summary = document.querySelector('h1[data-test-id="issue.views.issue-base.foundation.summary.heading"]')?.innerText;
-      const description = document.querySelector('.ak-renderer-document')?.innerText;
-
-      if (summary) {
-        sendResponse({ summary: summary, description: description });
-      } else {
-        sendResponse({ error: "Could not find ticket data on this page." });
-      }
-    } else if (request.action === "openPanel") {
+    if (request.action === "openPanel") {
       openPanel();
       sendResponse({ success: true });
     } else if (request.action === "closePanel") {

@@ -129,8 +129,10 @@
             <ul>
                 <li><a href="#getting-started">Getting Started</a></li>
                 <li><a href="#setup">Initial Setup</a></li>
+                <li><a href="#privacy">Privacy and data handling</a></li>
                 <li><a href="#features">Main Features</a></li>
                 <li><a href="#analysis">Ticket Analysis</a></li>
+                <li><a href="#stakeholder-reports">Bug, Sprint/Release &amp; Defect Reports</a></li>
                 <li><a href="#reports">Visual Reports</a></li>
                 <li><a href="#settings">Settings & Configuration</a></li>
                 <li><a href="#troubleshooting">Troubleshooting</a></li>
@@ -196,7 +198,15 @@
             <p>1. Go to the <strong>AI Settings</strong> tab</p>
             <p>2. Choose your AI provider (Gemini, OpenAI, Claude, or Ollama)</p>
             <p>3. Enter your API key for the chosen provider</p>
-            <p>4. Select the AI model you want to use</p>
+            <p>4. Pick a model. Once your key is entered, the list shows the models your account can actually use. Choose <em>Custom model ID…</em> to type any other ID.</p>
+        </div>
+
+        <h3 id="privacy">🔒 Privacy and data handling</h3>
+        <div class="warning">
+            <p><strong>What leaves your browser:</strong> when you run an AI feature, ticket summaries, descriptions, recent comments, statuses, priorities and assignee names are sent to the AI provider you chose (Google, OpenAI or Anthropic) under your own API key. With Ollama, the data goes only to the Ollama server on your computer.</p>
+            <p><strong>What never leaves:</strong> nothing is sent to the extension's authors. Report numbers are computed in the browser from Jira data.</p>
+            <p><strong>Where credentials live:</strong> your Jira token and AI keys are stored only on this device (<code>chrome.storage.local</code>). They are not synced to your Google account, and <em>Export Settings</em> leaves them out.</p>
+            <p>Check your company's policy before analysing confidential projects with a cloud AI provider.</p>
         </div>
 
         <h2 id="features">🎯 Main Features</h2>
@@ -256,6 +266,31 @@
             </div>
         </div>
 
+        <h2 id="stakeholder-reports">📝 Bug, Sprint/Release &amp; Defect Reports</h2>
+        <p>The <strong>Reports</strong> card at the top of the panel produces documents you can send to people. All numbers are computed from Jira data. The AI writes only the narrative, and every ticket it cites is a link you can check.</p>
+
+        <h3>Bug report</h3>
+        <div class="step">
+            <p>1. Paste rough notes (what you did, what broke). The project and related ticket are pre-filled from the Jira page you're on.</p>
+            <p>2. Optionally attach screenshots or logs (images, video, PDF or text, max 10 MB each).</p>
+            <p>3. Click <em>Draft bug with AI</em>, then edit the title, steps, expected/actual, priority and component.</p>
+            <p>4. Check the <em>Possible duplicates</em> list, then click <em>Create bug</em>. The issue is created with your attachments.</p>
+        </div>
+
+        <h3>Sprint / Release summary</h3>
+        <p>Pick a project, then a board and sprint (or a fix version). You get completion and story points, how much of the sprint plan was finished, scope added mid-sprint (from the issue changelog), carry-over, median cycle time, bugs, blockers (flagged or Highest priority) and a GO / GO WITH RISKS / NO-GO call.</p>
+
+        <h3>Production defect analysis</h3>
+        <p>Choose a project, period and production scope (e.g. <code>labels in (production, prod)</code>). You get defect count, median and p90 time to resolve, reopen rate, and defect leakage (production bugs ÷ all bugs). Each is compared with the previous period. The AI groups the bugs into root-cause themes, explains why each slipped through, and suggests prevention steps with owners.</p>
+
+        <h3>Sharing</h3>
+        <ul>
+            <li><strong>Copy Markdown</strong> / <strong>Download .md</strong> for docs and wikis</li>
+            <li><strong>Copy Slack summary</strong> for a short channel update</li>
+            <li><strong>Publish to Confluence</strong> creates a page in the space you name, using your Jira credentials</li>
+        </ul>
+        <p>Use the <strong>Customize</strong> tab to add team-specific instructions for each report type (audience, labels, risk areas).</p>
+
         <h2 id="reports">📊 Visual Reports</h2>
 
         <h3>Available Report Types</h3>
@@ -289,17 +324,30 @@
         <h3>AI Settings</h3>
         <ul>
             <li><strong>Provider:</strong> Choose between Gemini, OpenAI, Claude, or Ollama</li>
-            <li><strong>Model:</strong> Select the specific AI model to use</li>
-            <li><strong>API Keys:</strong> Enter your API keys for the chosen provider</li>
-            <li><strong>Temperature:</strong> Control AI creativity (0.0 = focused, 1.0 = creative)</li>
-            <li><strong>Token Size:</strong> Set maximum tokens for AI responses</li>
+            <li><strong>Model:</strong> Loaded live from your provider using your key; thinking models are marked. Custom IDs are allowed.</li>
+            <li><strong>API Keys:</strong> Stored on this device only</li>
+            <li><strong>Temperature / Top-p:</strong> Used by Gemini 2.5, non-reasoning OpenAI models and Ollama. Thinking/reasoning models (Claude, OpenAI o-series and GPT-5, Gemini 3) do not accept them, so the fields are disabled and nothing is sent. If a provider rejects them for another model, the extension retries without them.</li>
+            <li><strong>Max Tokens:</strong> Maximum length of each AI response</li>
         </ul>
 
-        <h3>Display Settings</h3>
+        <h3>Ollama (local models)</h3>
         <ul>
-            <li><strong>Refresh Interval:</strong> How often to refresh data</li>
-            <li><strong>Results per Page:</strong> Number of tickets to show per page</li>
-            <li><strong>Theme:</strong> Choose your preferred color scheme</li>
+            <li>Run Ollama on the default port 11434. No API key is needed.</li>
+            <li>Ollama must allow the extension's origin. Start it with <code>OLLAMA_ORIGINS=chrome-extension://* ollama serve</code> if you see a 403 error.</li>
+        </ul>
+
+        <h3>Display &amp; Advanced Settings</h3>
+        <ul>
+            <li><strong>Debug Mode:</strong> Writes detailed logs to the browser console</li>
+            <li><strong>Cache Controls:</strong> Clear cached Jira results</li>
+            <li><strong>Refresh Interval:</strong> Re-run the current analysis every N minutes (0 = off)</li>
+        </ul>
+
+        <h3>Limits</h3>
+        <ul>
+            <li>Ticket analysis sends up to 10 tickets per AI call and stops at the first 300 tickets of a search. Narrow the JQL to analyse more.</li>
+            <li>AI-generated JQL is checked with Jira's own parser. If Jira rejects it, the AI gets one chance to fix it, and any remaining error is shown.</li>
+            <li>Cost figures are estimates from list prices and approximate token counts.</li>
         </ul>
 
         <h2 id="troubleshooting">🔧 Troubleshooting</h2>
@@ -364,19 +412,17 @@
 
         <h3>Keyboard Shortcuts</h3>
         <ul>
-            <li><strong>Ctrl/Cmd + Enter:</strong> Execute search</li>
-            <li><strong>Ctrl/Cmd + A:</strong> Select all tickets</li>
-            <li><strong>Escape:</strong> Close modals and panels</li>
-            <li><strong>Ctrl/Cmd + S:</strong> Save current analysis</li>
+            <li><strong>Ctrl/Cmd + K:</strong> Focus the search box</li>
+            <li><strong>Ctrl/Cmd + /:</strong> Open or close Settings</li>
+            <li><strong>Escape:</strong> Close Settings</li>
         </ul>
 
         <h3>Export Options</h3>
         <p>You can export your data in multiple formats:</p>
         <ul>
-            <li><strong>CSV:</strong> For spreadsheet analysis</li>
+            <li><strong>CSV:</strong> Opens directly in Excel or Google Sheets</li>
             <li><strong>JSON:</strong> For technical integration</li>
-            <li><strong>Excel:</strong> For detailed reporting</li>
-            <li><strong>Markdown:</strong> For documentation</li>
+            <li><strong>Markdown:</strong> Download or copy any generated report</li>
         </ul>
 
         <h2>🆘 Need More Help?</h2>
@@ -395,7 +441,7 @@
         <hr style="margin: 40px 0; border: none; border-top: 1px solid #e2e8f0;">
         
         <p style="text-align: center; color: #64748b; margin-top: 40px;">
-            <strong>Jira Compass v1.0.2</strong><br>
+            <strong>Jira Compass v1.3.0</strong><br>
             AI-powered Jira analysis for smarter project management decisions
         </p>
     </div>

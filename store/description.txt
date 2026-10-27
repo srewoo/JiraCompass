@@ -1,0 +1,21 @@
+Jira Compass adds a side panel to Jira Cloud (*.atlassian.net) that helps you write bug reports and project summaries from your own Jira data.
+
+What it does
+
+• Bug reports: paste rough notes and get a draft with a title, numbered steps, expected and actual results, and a suggested severity. You can edit every field, check possible duplicates, attach files, and then create the issue in your project.
+
+• Sprint and release summaries: pick a sprint or fix version to see completed work, scope added after the sprint started, carry-over, cycle time, open bugs and blockers, with a short written summary.
+
+• Production defect analysis: choose a project and time period to see bug counts, time to resolve and reopen rate compared with the previous period, with bugs grouped by likely root cause.
+
+• Search in plain English: describe the issues you want, and the extension writes a JQL query and checks it with Jira before running it.
+
+• Export: copy results as Markdown or a Slack message, download CSV or JSON, or publish a report to Confluence.
+
+How it works
+
+You connect with your Jira email and an API token, and choose an AI provider: Google Gemini, OpenAI, Anthropic Claude, or a local Ollama model. You use your own API key. Report figures are calculated from Jira data in your browser; the AI provider writes the summary text.
+
+Privacy
+
+Your Jira token and API keys are stored only on your device. When you run an AI feature, the relevant ticket text is sent to the provider you selected. With Ollama, it stays on your computer. Nothing is sent to the extension's developer. Check your organisation's policy before using a cloud AI provider with confidential projects.

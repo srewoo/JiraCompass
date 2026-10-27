@@ -4,21 +4,11 @@
 // Manages background tasks, API calls, and state.
 // Routes LLM API calls to avoid CORS restrictions in extension pages.
 
+import { migrateSecrets } from './src/settingsStore';
+
+// Runs on install and on every update: moves tokens/keys out of synced storage.
 chrome.runtime.onInstalled.addListener(() => {
-    console.log("Jira Compass Extension installed.");
-    chrome.storage.sync.get(['apiKey'], (result) => {
-      const updates = {};
-      if (!('apiKey' in result)) {
-        updates.apiKey = "";
-      }
-      if (Object.keys(updates).length > 0) {
-        chrome.storage.sync.set(updates, () => {
-          if (chrome.runtime.lastError) {
-            console.warn('Failed to set default storage values:', chrome.runtime.lastError.message);
-          }
-        });
-      }
-    });
+    migrateSecrets().catch((e) => console.warn('Jira Compass: secret migration failed:', e.message));
   });
 
   // Handle extension icon click to toggle floating panel

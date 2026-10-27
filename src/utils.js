@@ -1,3 +1,4 @@
+import { splitSecrets, setSettings } from './settingsStore.js';
 export const DEBUG = typeof localStorage !== 'undefined'
     && localStorage.getItem('jira_compass_debug') === 'true';
 
@@ -40,33 +41,6 @@ export const validateTicketsArray = (tickets) => {
     }
 
     return validTickets;
-};
-
-export const validateLLMResponse = (response, expectedFields = []) => {
-    if (!response) {
-        log.error('LLM response is null or undefined');
-        return { isValid: false, error: 'No response received' };
-    }
-
-    let actualResponse = response;
-    if (typeof response === 'object' && response.response !== undefined) {
-        actualResponse = response.response;
-    }
-
-    if (typeof actualResponse !== 'string' && typeof actualResponse !== 'object') {
-        log.error('LLM response has unexpected type', { type: typeof actualResponse, response });
-        return { isValid: false, error: 'Invalid response type' };
-    }
-
-    if (expectedFields.length > 0 && typeof actualResponse === 'object') {
-        const missingFields = expectedFields.filter(field => !(field in actualResponse));
-        if (missingFields.length > 0) {
-            log.error('LLM response missing expected fields', { missingFields, response: actualResponse });
-            return { isValid: false, error: `Missing fields: ${missingFields.join(', ')}` };
-        }
-    }
-
-    return { isValid: true, data: actualResponse };
 };
 
 export const simpleCache = {
@@ -138,6 +112,12 @@ export const storageRateLimiter = {
     },
 
     async _performWrite(data) {
+        // Secrets never go to sync storage; local storage has no write-rate quota.
+        const { sync, local } = splitSecrets(data);
+        if (Object.keys(local).length) await setSettings(local);
+        if (!Object.keys(sync).length) return;
+        data = sync;
+
         if (!this.canWrite()) {
             log.warn('Storage quota limit reached, queueing write operation');
             await this._waitForQuota();
@@ -199,133 +179,6 @@ export const storageRateLimiter = {
         };
     }
 };
-
-export function extractRCA(analysis) {
-    if (!analysis || typeof analysis !== 'string') return 'Unable to determine';
-
-    const rcaPatterns = [
-        /(?:root cause|rca)[:\s]*([^.!?\n]*(?:[.!?][^.!?\n]*)*?)(?=\n|$)/i,
-        /(?:technical assessment|assessment)[:\s\-]*([^.!?\n]*(?:[.!?][^.!?\n]*)*?)(?=\n|prevention|technical|$)/i,
-        /(?:caused by|due to|because of)[:\s]*([^.!?\n]+)/i,
-        /(?:main.*(?:issue|problem|cause))[:\s]*([^.!?\n]+)/i,
-        /(?:error|failure|bug)[:\s]*([^.!?\n]+)/i
-    ];
-
-    for (const pattern of rcaPatterns) {
-        const match = analysis.match(pattern);
-        if (match && match[1].trim().length > 10) {
-            let rca = match[1].trim();
-            rca = rca.replace(/^[-\u2022*\s]+/, '');
-            rca = rca.replace(/[.!?]+$/, '');
-            if (rca.length > 5) return rca;
-        }
-    }
-
-    const sentences = analysis.split(/[.!?\n]+/).filter(s => {
-        const cleaned = s.trim();
-        return cleaned.length > 15 &&
-               !cleaned.toLowerCase().includes('impact:') &&
-               !cleaned.toLowerCase().includes('prevention:') &&
-               !cleaned.toLowerCase().includes('next steps:');
-    });
-
-    if (sentences.length > 0) {
-        const rca = sentences[0].trim();
-        return rca.slice(0, 120) + (rca.length > 120 ? '...' : '');
-    }
-
-    return 'Unable to determine';
-}
-
-export function extractImpactFromContent(content) {
-    const lowercaseContent = content.toLowerCase();
-
-    const functionalAreas = [
-        [/\b(unable to login|login|authentication|access denied|permission|sign in|log in)\b/, 'User Authentication'],
-        [/\b(unable to add comment|comment|commenting|reply)\b/, 'Commenting System'],
-        [/\b(unable to add attachment|attachment|file upload|upload|download)\b/, 'File Management'],
-        [/\b(application not accessible|app not accessible|service unavailable|site down)\b/, 'Application Access'],
-        [/\b(search|sorting|filter|navigation|menu)\b/, 'Search & Navigation'],
-        [/\b(notification|email|alert|reminder)\b/, 'Notification System'],
-        [/\b(report|dashboard|analytics|chart|graph)\b/, 'Reporting & Analytics'],
-        [/\b(integration|api|sync|webhook|third.party)\b/, 'System Integration'],
-        [/\b(workflow|approval|status|transition)\b/, 'Workflow Management'],
-        [/\b(export|import|backup|restore)\b/, 'Data Export/Import'],
-        [/\b(mobile|responsive|tablet|phone)\b/, 'Mobile Experience'],
-        [/\b(configuration|settings|preferences|admin)\b/, 'System Configuration'],
-    ];
-
-    const generalCategories = [
-        [/\b(user experience|ux|ui|interface|usability|display)\b/, 'User Interface'],
-        [/\b(performance|speed|slow|timeout|loading|lag)\b/, 'System Performance'],
-        [/\b(security|auth|authorization|access control|vulnerability)\b/, 'Security'],
-        [/\b(data|database|storage|corruption|integrity|loss)\b/, 'Data Management'],
-        [/\b(backend|api|server|service|system|infrastructure)\b/, 'Backend Systems'],
-        [/\b(frontend|client|browser|rendering|css|javascript)\b/, 'Frontend Systems'],
-    ];
-
-    for (const [pattern, label] of functionalAreas) {
-        if (lowercaseContent.match(pattern)) return label;
-    }
-    for (const [pattern, label] of generalCategories) {
-        if (lowercaseContent.match(pattern)) return label;
-    }
-
-    return 'General';
-}
-
-export function extractImpact(analysis, ticket = {}) {
-    if (!analysis || typeof analysis !== 'string') {
-        if (ticket) {
-            const ticketContent = [
-                ticket.summary || '',
-                ticket.description || '',
-                (ticket.comments || []).map(c => c.body || '').join(' ')
-            ].join(' ').toLowerCase();
-
-            if (ticketContent) return extractImpactFromContent(ticketContent);
-        }
-        return 'Unknown';
-    }
-
-    let cleanAnalysis = analysis
-        .replace(/[*_`#]/g, '')
-        .replace(/\s+/g, ' ')
-        .trim();
-
-    const structuredMatch = cleanAnalysis.match(/impact:\s*([^.\n]+)/i);
-    if (structuredMatch) {
-        let impact = structuredMatch[1].trim().replace(/^[:\-\s]+/, '').replace(/[.!?]+$/, '');
-        if (impact.length > 2 && impact.length < 80 && !impact.includes(',')) {
-            return impact;
-        }
-    }
-
-    const verbosePatterns = [
-        /(?:impact area is|impact is|affects?|impacts?)\s+(?:primarily\s+)?([^,.\n]{3,60})/i,
-        /(?:area affected|affected area)[:\s]*([^,.\n]{3,60})/i,
-        /(?:the impact is on|impacts?)\s+([^,.\n]{3,60})/i,
-        /(?:affecting|impacting)\s+([^,.\n]{3,60})/i
-    ];
-
-    for (const pattern of verbosePatterns) {
-        const match = cleanAnalysis.match(pattern);
-        if (match && match[1].trim().length > 2) {
-            const impact = match[1].trim().replace(/^[:\-\s]+/, '').replace(/[.!?]+$/, '');
-            if (impact.length > 2 && impact.length < 60) return impact;
-        }
-    }
-
-    const functionalityMatch = cleanAnalysis.match(
-        /(?:unable to|cannot|can't|fails? to|problem with|issue with)\s+([^,.\n]{5,60})/i
-    );
-    if (functionalityMatch) {
-        const functionality = functionalityMatch[1].trim().replace(/^[:\-\s]+/, '').replace(/[.!?]+$/, '');
-        if (functionality.length > 4 && functionality.length < 60) return functionality;
-    }
-
-    return extractImpactFromContent(cleanAnalysis);
-}
 
 export function getPriorityColor(priority) {
     const name = (typeof priority === 'string' ? priority : priority?.name || '').toLowerCase();
