@@ -6,6 +6,28 @@
 
 import { migrateSecrets } from './src/settingsStore';
 
+const GIT_HEADERS = ['x-ratelimit-remaining', 'ratelimit-remaining', 'retry-after'];
+
+/**
+ * Git API proxy. Only forwards to origins the user granted at runtime (Settings → Git),
+ * so a message can't turn the worker into an open proxy for arbitrary hosts.
+ */
+async function proxyGitCall({ url, method, headers, body }) {
+  try {
+    const origin = `${new URL(url).origin}/*`;
+    if (new URL(url).protocol !== 'https:') return { error: 'Git calls must use https.' };
+    const granted = await chrome.permissions.contains({ origins: [origin] });
+    if (!granted) return { error: `No access to ${origin.replace('/*', '')}. Click "Test git connection" in Settings → Git and allow it.` };
+    const res = await fetch(url, { method: method || 'GET', headers, body });
+    return {
+      status: res.status, ok: res.ok, body: await res.text(),
+      headers: Object.fromEntries(GIT_HEADERS.map(h => [h, res.headers.get(h)]).filter(([, v]) => v != null)),
+    };
+  } catch (e) {
+    return { error: `${e.name}: ${e.message}` };
+  }
+}
+
 // Runs on install and on every update: moves tokens/keys out of synced storage.
 chrome.runtime.onInstalled.addListener(() => {
     migrateSecrets().catch((e) => console.warn('Jira Compass: secret migration failed:', e.message));
@@ -44,6 +66,10 @@ chrome.runtime.onInstalled.addListener(() => {
   // Generic LLM API proxy — routes all provider calls through the service worker
   // to avoid CORS restrictions in extension pages (especially Claude/Anthropic)
   chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+    if (request.action === 'proxyGitCall' && sender.id === chrome.runtime.id) {
+      proxyGitCall(request).then(sendResponse);
+      return true; // async response
+    }
     if (request.action === "proxyLLMCall") {
       const { url, method, headers, body } = request;
 

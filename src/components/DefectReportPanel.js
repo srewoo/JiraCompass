@@ -4,6 +4,8 @@ import { buildDefectJql, runDefectReport } from '../reports/service';
 import { delta, deltaPoints } from '../reports/metrics.js';
 import ReportOutput from './ReportOutput';
 import { Field, RunButton, Stage, ErrorBox, inputCls, getActiveJiraContext } from './reportUi';
+import { loadSettings } from '../reports/service';
+import { gitConfigured } from '../gitApi';
 
 // Validated categorical slots 1-2 (dataviz validator: CVD ΔE 24.7, all checks pass on light surface).
 const CREATED_COLOR = '#2a78d6';
@@ -44,7 +46,16 @@ export default function DefectReportPanel() {
     const [stage, setStage] = useState('');
     const [error, setError] = useState('');
     const [report, setReport] = useState(null);
+    const [gitReady, setGitReady] = useState(false);
+    const [traceOrigin, setTraceOrigin] = useState(true);
 
+    useEffect(() => {
+        const check = () => loadSettings().then(s => setGitReady(gitConfigured(s.git))).catch(() => {});
+        check();
+        const onChange = (changes) => Object.keys(changes).some(k => k.startsWith('git')) && check();
+        chrome.storage?.onChanged?.addListener(onChange);
+        return () => chrome.storage?.onChanged?.removeListener(onChange);
+    }, []);
     useEffect(() => { getActiveJiraContext().then(c => c.projectKey && setProjectKey(p => p || c.projectKey)); }, []);
 
     const scope = scopeMode === 'custom' ? customScope : SCOPE_PRESETS.find(s => s.id === scopeMode).value;
@@ -54,12 +65,12 @@ export default function DefectReportPanel() {
         try {
             if (useCustomJql) {
                 if (!customJql.trim()) throw new Error('Enter a JQL query.');
-                setReport(await runDefectReport({ jql: customJql.trim(), title: 'Defect analysis', onStage: setStage }));
+                setReport(await runDefectReport({ jql: customJql.trim(), title: 'Defect analysis', traceOrigin: gitReady && traceOrigin, onStage: setStage }));
             } else {
                 if (scopeMode === 'custom' && !customScope.trim()) throw new Error('Enter a custom scope clause or pick a preset.');
                 const queries = buildDefectJql({ projectKey: projectKey.trim(), days: Number(days), scope });
                 const title = `Defect analysis: ${projectKey.trim() || 'all projects'}, last ${days} days`;
-                setReport(await runDefectReport({ jql: queries.current, queries, title, onStage: setStage }));
+                setReport(await runDefectReport({ jql: queries.current, queries, title, traceOrigin: gitReady && traceOrigin, onStage: setStage }));
             }
         } catch (e) {
             setError(e.message);
@@ -100,6 +111,16 @@ export default function DefectReportPanel() {
                     <textarea id="dr-jql" rows={2} className={`${inputCls} font-mono`} value={customJql} onChange={e => setCustomJql(e.target.value)}
                         placeholder="issuetype = Bug AND fixVersion = 2.4 ORDER BY created DESC" />
                 </Field>
+            )}
+            {gitReady ? (
+                <label className="flex items-start gap-2 mt-3 text-xs text-slate-700">
+                    <input type="checkbox" className="mt-0.5" checked={traceOrigin} onChange={e => setTraceOrigin(e.target.checked)} />
+                    <span>Trace where bugs came from in git: likely regression vs existing bug (resolved bugs only, up to 25; adds about a minute).</span>
+                </label>
+            ) : (
+                <p className="mt-3 text-xs text-slate-600 p-2 rounded-md bg-slate-50 border border-slate-200">
+                    Want to know which bugs are regressions from recent changes and which were already there? Add a GitHub or GitLab API token in <strong>Settings → Git</strong>.
+                </p>
             )}
             <div className="flex flex-wrap items-center gap-3 mt-3">
                 <RunButton busy={busy} onClick={run}>Generate defect analysis</RunButton>

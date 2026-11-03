@@ -22,7 +22,20 @@ function extraBlock(extra) {
     return extra?.trim() ? `\nTEAM-SPECIFIC INSTRUCTIONS (follow these):\n${extra.trim()}\n` : '';
 }
 
-export function buildDefectPrompt(issues, metrics, extra = '') {
+/** Git trace facts for the prompt: only classified bugs, with the evidence the verdict rests on. */
+function originBlock(origin) {
+    const rows = (origin?.items || []).filter(i => i.verdict !== 'unknown');
+    if (!rows.length) return '';
+    const lines = rows.map(i => `${i.key}: ${i.verdict}, code changed ${i.ageDays}d before report by "${i.cause.prTitle || i.cause.title}"`
+        + `${i.cause.jiraKeys?.length ? ` (${i.cause.jiraKeys.join(',')})` : ''}; fixed in "${i.fix.title}"`);
+    return `
+GIT ORIGIN TRACE (authoritative, computed by blaming the lines each fix changed; "regression" = changed <= ${origin.windowDays}d before the bug was reported):
+${JSON.stringify(origin.counts)}
+${lines.join('\n')}
+`;
+}
+
+export function buildDefectPrompt(issues, metrics, extra = '', origin = null) {
     const sample = issues.slice(0, MAX_TICKETS_IN_PROMPT);
     return `You are a principal QA engineer writing a production defect analysis for engineering leadership.
 
@@ -35,7 +48,7 @@ ${JSON.stringify({
 
 DEFECTS (${sample.length} of ${issues.length}):
 ${sample.map(ticketLine).join('\n')}
-${extraBlock(extra)}
+${originBlock(origin)}${extraBlock(extra)}
 TASK: Cluster the defects into 3-7 root-cause themes. A theme is a shared underlying cause (e.g. "missing null checks in sync jobs"), not a component name.
 For each theme explain why these escaped to production and what would prevent the class of bug.
 
@@ -44,9 +57,10 @@ JSON shape:
   "executiveSummary": "3-4 sentences for a VP: what happened, how bad, what to do",
   "themes": [{ "name": "", "rootCause": "", "whyEscaped": "", "prevention": "", "ticketKeys": ["KEY-1"] }],
   "risks": ["forward-looking risk"],
-  "recommendations": [{ "action": "", "owner": "QA|Dev|Product|DevOps", "priority": "P0|P1|P2", "metric": "how to measure success" }]
+  "recommendations": [{ "action": "", "owner": "QA|Dev|Product|DevOps", "priority": "P0|P1|P2", "metric": "how to measure success" }]${originBlock(origin) ? `,
+  "originInsights": [{ "finding": "an inference from the GIT ORIGIN TRACE, e.g. which kinds of change cause regressions and what that says about the process", "evidence": ["KEY-1"] }]` : ''}
 }
-${JSON_RULES}`;
+${originBlock(origin) ? 'For originInsights: state only what the trace supports, cite every bug the finding rests on in "evidence", and say "likely" rather than asserting cause. Findings without evidence are discarded.\n' : ''}${JSON_RULES}`;
 }
 
 export function buildDeliveryPrompt(issues, metrics, context, extra = '') {
@@ -129,8 +143,12 @@ const str = (v, fallback = '') => (typeof v === 'string' ? v.trim() : fallback);
 const strList = (v) => (Array.isArray(v) ? v.map(x => str(x)).filter(Boolean) : []);
 const keepKnown = (keys, valid) => strList(keys).map(k => k.toUpperCase()).filter(k => valid.has(k));
 
-export function coerceDefectAnalysis(obj, validKeys) {
+/** `originKeys`: bugs the git trace classified; an origin insight citing none of them is dropped as ungrounded. */
+export function coerceDefectAnalysis(obj, validKeys, originKeys = new Set()) {
     return {
+        originInsights: (Array.isArray(obj?.originInsights) ? obj.originInsights : []).map(o => ({
+            finding: str(o?.finding), evidence: keepKnown(o?.evidence, originKeys),
+        })).filter(o => o.finding && o.evidence.length),
         executiveSummary: str(obj?.executiveSummary),
         themes: (Array.isArray(obj?.themes) ? obj.themes : []).map(t => ({
             name: str(t?.name, 'Unnamed theme'),

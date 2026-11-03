@@ -1,7 +1,7 @@
 // Secrets live in chrome.storage.local (this device only); everything else in chrome.storage.sync.
 // Older versions kept secrets in sync, so reads migrate them out on first sight.
 
-export const SECRET_KEYS = ['jiraToken', 'apiKey', 'openAIApiKey', 'claudeApiKey'];
+export const SECRET_KEYS = ['jiraToken', 'apiKey', 'openAIApiKey', 'claudeApiKey', 'gitToken'];
 
 const isSecret = (k) => SECRET_KEYS.includes(k);
 

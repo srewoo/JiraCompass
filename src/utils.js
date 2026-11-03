@@ -197,3 +197,12 @@ export function getStatusColor(status) {
     if (['open', 'to do', 'new', 'backlog', 'created'].some(s => name.includes(s))) return '#6B778C';
     return '#6B778C';
 }
+
+/** Runs `fn` over items with at most `limit` in flight, to stay under API rate limits. */
+export async function mapLimit(items, limit, fn) {
+    const queue = [...items];
+    const workers = Array.from({ length: Math.min(limit, queue.length) }, async () => {
+        while (queue.length) await fn(queue.shift());
+    });
+    await Promise.all(workers);
+}

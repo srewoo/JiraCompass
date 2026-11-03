@@ -48,7 +48,42 @@ function dataNotes(notes) {
     return list.length ? `> **Data notes:** ${list.map(esc).join(' · ')}\n` : '';
 }
 
-export function defectReportMarkdown({ title, jql, metrics: m, previous: p, analysis: a, leakage, jiraUrl, totalMatched, analysedCount, resolvedCapped }) {
+const VERDICT_LABEL = { regression: 'Likely regression', existing: 'Existing (older code)', unknown: 'Unknown' };
+// Git paths and API messages (and titles like "[DP-1]: …") contain _ * [ ], which Markdown would turn into italics.
+const md = (text) => esc(text).replace(/([_*`[\]])/g, '\\$1');
+
+// Only https links from the git API; anything else renders as plain text.
+const link = (text, url) => (/^https:\/\/[^\s()]+$/.test(url || '') ? `[${md(text)}](${url})` : md(text));
+
+/** Git origin section: conclusions first (computed, then AI with cited evidence), then the evidence table. */
+function originSection(o, a, jiraUrl) {
+    if (!o) return [];
+    const out = ['## Where these bugs came from (git)'];
+    if (o.error) return [...out, `_Not traced: ${md(o.error)}_\n`];
+    if (!o.checked) return [...out, '_No resolved bugs in this period to trace._\n'];
+    out.push(`Traced the ${o.checked} most recently resolved of ${o.resolvedTotal} resolved bugs. Each fix PR/MR's changed lines were blamed to find the commit that last touched them. A bug is a *likely regression* when that code changed at most ${o.windowDays} days before the bug was reported. These are likely causes, not proof.\n`);
+    out.push(`**Likely regressions:** ${o.counts.regression} · **Existing (older code):** ${o.counts.existing} · **Unknown:** ${o.counts.unknown}${o.stopped ? ' · _stopped early_' : ''}\n`);
+    if (o.findings?.length) {
+        out.push('### Findings (computed from the trace)');
+        o.findings.forEach(f => out.push(`- ${md(f.text)}${f.keys.length ? ` Evidence: ${keyList(f.keys.slice(0, 8), jiraUrl)}${f.keys.length > 8 ? ` +${f.keys.length - 8} more` : ''}` : ''}`));
+        out.push('');
+    }
+    if (a?.originInsights?.length) {
+        out.push('### AI interpretation (each point cites traced bugs)');
+        a.originInsights.forEach(i => out.push(`- ${md(i.finding)} Evidence: ${keyList(i.evidence, jiraUrl)}`));
+        out.push('');
+    }
+    out.push(table(['Bug', 'Verdict', 'Caused by (likely)', 'Code age at report', 'Fix'], o.items.map(i => [
+        { raw: keyLink(i.key, jiraUrl) },
+        VERDICT_LABEL[i.verdict],
+        i.cause ? { raw: `${link(i.cause.prTitle || i.cause.title, i.cause.prUrl || i.cause.url)}${i.cause.jiraKeys?.length ? ` (${keyList(i.cause.jiraKeys, jiraUrl)})` : ''}` } : { raw: md(i.reason || '').replace(/\|/g, '\\|') },
+        i.ageDays == null ? '' : `${i.ageDays}d`,
+        i.fix ? { raw: link(i.fix.title, i.fix.url) } : '',
+    ])));
+    return out;
+}
+
+export function defectReportMarkdown({ title, jql, metrics: m, previous: p, analysis: a, leakage, origin, jiraUrl, totalMatched, analysedCount, resolvedCapped }) {
     const out = [];
     out.push(`# ${esc(title)}\n`);
     out.push(`**Scope:** \`${esc(jql)}\`\n`);
@@ -69,6 +104,7 @@ export function defectReportMarkdown({ title, jql, metrics: m, previous: p, anal
     out.push(`- **Failed QA verification:** ${m.qaRejected} defect(s) sent back from test/review`);
     if (leakage) out.push(`- **Defect leakage:** ${pct(leakage.rate)} — ${leakage.prod} production of ${leakage.all} total bugs created${trendPts(leakage.rate, leakage.previousRate)}`);
     out.push('');
+    out.push(...originSection(origin, a, jiraUrl));
 
     out.push('## Distribution');
     if (m.bySeverity) out.push(table(['Severity', 'Count'], sortedEntries(m.bySeverity)));
@@ -163,9 +199,10 @@ export function deliveryReportMarkdown({ title, context, metrics: m, analysis: a
     return out.join('\n');
 }
 
-export function defectSlackSummary({ title, metrics: m, previous: p, analysis: a, leakage }) {
+export function defectSlackSummary({ title, metrics: m, previous: p, analysis: a, leakage, origin }) {
     const lines = [`*${title}*`,
         `• ${m.total} defects${trend(m.total, p?.total)} · ${m.open} open (${m.severeOpen} high sev) · median resolve ${days(m.mttrMedianDays)} · reopen ${pct(m.reopenRate)}${leakage ? ` · leakage ${pct(leakage.rate)}` : ''}`];
+    if (origin?.findings?.length) lines.push(`• *Origin (git):* ${origin.findings[0].text}`);
     (a?.themes || []).slice(0, 3).forEach(t => lines.push(`• _${t.name}_ (${t.ticketKeys.length}): ${t.prevention || t.rootCause}`));
     const p0 = (a?.recommendations || []).find(r => r.priority === 'P0') || a?.recommendations?.[0];
     if (p0) lines.push(`• *Top action:* ${p0.action}`);

@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Brain, Database, Info, Monitor, Settings, X } from 'lucide-react';
+import { Brain, Database, GitBranch, Info, Monitor, Settings, X } from 'lucide-react';
 import { useModelList } from './useModelList';
 import { LLM_MODELS, isThinkingModel } from '../llmService';
 import { DEBUG, simpleCache, storageRateLimiter } from '../utils';
 import { HelpTooltip } from './HelpTooltip';
 import { TestButton } from './TestButton';
+import { GitSettings } from './GitSettings';
 import { testAI, testAll, testJira, testStorage } from '../settingsChecks';
 
 export const SettingsPanel = ({ 
@@ -74,6 +75,7 @@ export const SettingsPanel = ({
     const tabs = [
         { id: 'jira', label: 'Jira', icon: <Database size={16} /> },
         { id: 'ai', label: 'AI Settings', icon: <Brain size={16} /> },
+        { id: 'git', label: 'Git', icon: <GitBranch size={16} /> },
         { id: 'display', label: 'Display', icon: <Monitor size={16} /> },
         { id: 'advanced', label: 'Advanced', icon: <Settings size={16} /> },
     ];
@@ -307,6 +309,8 @@ export const SettingsPanel = ({
                         </div>
                     </div>
                 )}
+
+                {activeTab === 'git' && <GitSettings />}
 
                 {/* Display Tab */}
                 {activeTab === 'display' && (

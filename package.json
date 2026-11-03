@@ -1,6 +1,6 @@
 {
   "name": "jira-compass",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "AI Jira analysis plus one-click bug reports, sprint/release summaries and production defect analysis.",
   "main": "index.js",
   "scripts": {

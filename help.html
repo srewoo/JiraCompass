@@ -3,447 +3,324 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Jira Compass - Help Guide</title>
+    <title>Jira Compass Help</title>
     <style>
+        :root {
+            --bg: #f6f8fb; --surface: #ffffff; --surface-2: #f1f5f9; --text: #1e293b; --muted: #526077;
+            --heading: #0f172a; --line: #e2e8f0; --accent: #0369a1; --accent-soft: #e0f2fe;
+            --ok: #047857; --ok-soft: #ecfdf5; --warn: #92400e; --warn-soft: #fffbeb; --warn-line: #f59e0b;
+            --info-soft: #eff6ff; --info-line: #3b82f6; --code: #eef2f7;
+            color-scheme: light;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #0b1220; --surface: #111a2b; --surface-2: #17223a; --text: #d6deeb; --muted: #9aa8bf;
+                --heading: #f1f5f9; --line: #24314b; --accent: #7cc4f8; --accent-soft: #0f2a44;
+                --ok: #6ee7b7; --ok-soft: #0d2a22; --warn: #fcd34d; --warn-soft: #2a2110; --warn-line: #b7791f;
+                --info-soft: #10203a; --info-line: #60a5fa; --code: #1c2942;
+                color-scheme: dark;
+            }
+        }
+        * { box-sizing: border-box; }
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            line-height: 1.6;
-            color: #333;
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 20px;
-            background-color: #f8fafc;
+            margin: 0; background: var(--bg); color: var(--text);
+            font: 15px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
-        .container {
-            background: white;
-            padding: 40px;
-            border-radius: 12px;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-        }
-        h1 {
-            color: #0ea5e9;
-            text-align: center;
-            margin-bottom: 30px;
-            font-size: 2.5em;
-        }
-        h2 {
-            color: #0f172a;
-            border-bottom: 2px solid #e2e8f0;
-            padding-bottom: 10px;
-            margin-top: 40px;
-        }
-        h3 {
-            color: #334155;
-            margin-top: 30px;
-        }
-        .feature-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 20px;
-            margin: 20px 0;
-        }
-        .feature-card {
-            background: #f1f5f9;
-            padding: 20px;
-            border-radius: 8px;
-            border-left: 4px solid #0ea5e9;
-        }
-        .feature-card h4 {
-            color: #0f172a;
-            margin-top: 0;
-        }
-        .step {
-            background: #ecfdf5;
-            padding: 15px;
-            margin: 10px 0;
-            border-radius: 6px;
-            border-left: 4px solid #10b981;
-        }
-        .warning {
-            background: #fef3c7;
-            padding: 15px;
-            margin: 10px 0;
-            border-radius: 6px;
-            border-left: 4px solid #f59e0b;
-        }
-        .tip {
-            background: #dbeafe;
-            padding: 15px;
-            margin: 10px 0;
-            border-radius: 6px;
-            border-left: 4px solid #3b82f6;
-        }
-        code {
-            background: #f1f5f9;
-            padding: 2px 4px;
-            border-radius: 3px;
-            font-family: 'Monaco', 'Courier New', monospace;
-        }
-        .button-example {
-            display: inline-block;
-            background: #0ea5e9;
-            color: white;
-            padding: 8px 16px;
-            border-radius: 6px;
-            text-decoration: none;
-            font-weight: 500;
-            margin: 5px;
-        }
-        .toc {
-            background: #f8fafc;
-            padding: 20px;
-            border-radius: 8px;
-            margin-bottom: 30px;
-        }
-        .toc ul {
-            list-style: none;
-            padding-left: 0;
-        }
-        .toc li {
-            margin: 8px 0;
-        }
-        .toc a {
-            color: #0ea5e9;
-            text-decoration: none;
-        }
-        .toc a:hover {
-            text-decoration: underline;
-        }
-        .screenshot-placeholder {
-            background: #e2e8f0;
-            padding: 40px;
-            text-align: center;
-            border-radius: 8px;
-            margin: 20px 0;
-            color: #64748b;
-            font-style: italic;
-        }
+        .layout { max-width: 1180px; margin: 0 auto; padding: 32px 20px 64px; display: grid; gap: 32px; grid-template-columns: 220px minmax(0, 1fr); }
+        @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } nav.toc { position: static !important; } }
+        nav.toc { position: sticky; top: 24px; align-self: start; font-size: 14px; }
+        nav.toc strong { display: block; color: var(--heading); margin-bottom: 8px; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; }
+        nav.toc ol { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--line); }
+        nav.toc a { display: block; padding: 4px 12px; color: var(--muted); text-decoration: none; margin-left: -2px; border-left: 2px solid transparent; }
+        nav.toc a:hover, nav.toc a:focus-visible { color: var(--accent); border-left-color: var(--accent); outline: none; }
+        main { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 40px 44px; min-width: 0; }
+        @media (max-width: 600px) { main { padding: 24px 18px; } }
+        header.hero { border-bottom: 1px solid var(--line); padding-bottom: 24px; margin-bottom: 8px; }
+        header.hero h1 { margin: 0 0 6px; font-size: 30px; color: var(--heading); letter-spacing: -.01em; }
+        header.hero p { margin: 0; color: var(--muted); max-width: 62ch; }
+        .version { display: inline-block; font-size: 12px; font-weight: 600; color: var(--accent); background: var(--accent-soft); padding: 2px 8px; border-radius: 999px; margin-left: 8px; vertical-align: middle; }
+        h2 { color: var(--heading); font-size: 22px; margin: 48px 0 12px; padding-top: 8px; scroll-margin-top: 16px; }
+        h3 { color: var(--heading); font-size: 17px; margin: 28px 0 8px; scroll-margin-top: 16px; }
+        h4 { margin: 0 0 6px; color: var(--heading); font-size: 15px; }
+        p, li { max-width: 72ch; }
+        a { color: var(--accent); }
+        code { background: var(--code); padding: 1px 6px; border-radius: 4px; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-word; }
+        pre { background: var(--code); padding: 12px 14px; border-radius: 8px; overflow-x: auto; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+        pre code { background: none; padding: 0; }
+        .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); margin: 16px 0; }
+        .card { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+        .card p { margin: 0; color: var(--muted); font-size: 14px; }
+        ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 12px 0; }
+        ol.steps > li { counter-increment: s; position: relative; padding: 0 0 12px 40px; }
+        ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 13px; display: grid; place-items: center; }
+        .note { border-left: 4px solid var(--info-line); background: var(--info-soft); padding: 12px 16px; border-radius: 6px; margin: 16px 0; }
+        .warn { border-left: 4px solid var(--warn-line); background: var(--warn-soft); padding: 12px 16px; border-radius: 6px; margin: 16px 0; }
+        .warn strong:first-child { color: var(--warn); }
+        .note p, .warn p { margin: 6px 0; }
+        .table-wrap { overflow-x: auto; margin: 12px 0; }
+        table { border-collapse: collapse; width: 100%; font-size: 14px; }
+        th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+        th { color: var(--heading); background: var(--surface-2); font-weight: 600; }
+        .pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; }
+        .pill.reg { background: #fde8e8; color: #9b1c1c; } .pill.old { background: var(--ok-soft); color: var(--ok); } .pill.unk { background: var(--surface-2); color: var(--muted); }
+        @media (prefers-color-scheme: dark) { .pill.reg { background: #3b1414; color: #fca5a5; } }
+        kbd { font: 12px ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 1px 6px; background: var(--surface-2); }
+        footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
     </style>
 </head>
 <body>
-    <div class="container">
-        <h1>🧭 Jira Compass - Help Guide</h1>
-        
-        <div class="toc">
-            <h3>📋 Table of Contents</h3>
-            <ul>
-                <li><a href="#getting-started">Getting Started</a></li>
-                <li><a href="#setup">Initial Setup</a></li>
-                <li><a href="#privacy">Privacy and data handling</a></li>
-                <li><a href="#features">Main Features</a></li>
-                <li><a href="#analysis">Ticket Analysis</a></li>
-                <li><a href="#stakeholder-reports">Bug, Sprint/Release &amp; Defect Reports</a></li>
-                <li><a href="#reports">Visual Reports</a></li>
-                <li><a href="#settings">Settings & Configuration</a></li>
-                <li><a href="#troubleshooting">Troubleshooting</a></li>
-                <li><a href="#tips">Tips & Best Practices</a></li>
-            </ul>
+<div class="layout">
+    <nav class="toc" aria-label="Contents">
+        <strong>Contents</strong>
+        <ol>
+            <li><a href="#overview">What it does</a></li>
+            <li><a href="#setup">Setup</a></li>
+            <li><a href="#privacy">Privacy &amp; data</a></li>
+            <li><a href="#analysis">Ticket analysis</a></li>
+            <li><a href="#reports">Reports</a></li>
+            <li><a href="#defects">Defect analysis</a></li>
+            <li><a href="#origin">Regression vs existing (git)</a></li>
+            <li><a href="#visual">Visual reports</a></li>
+            <li><a href="#settings">Settings reference</a></li>
+            <li><a href="#limits">Limits</a></li>
+            <li><a href="#troubleshooting">Troubleshooting</a></li>
+            <li><a href="#tips">Tips &amp; shortcuts</a></li>
+        </ol>
+    </nav>
+
+    <main>
+        <header class="hero">
+            <h1>Jira Compass help <span class="version">v1.4.0</span></h1>
+            <p>Jira Compass is an AI assistant for Jira. It analyses tickets, drafts bug reports, writes sprint, release and defect reports, and can trace defects back to the code change that caused them. The numbers in each report are calculated from your Jira and git data. The AI writes only the narrative.</p>
+        </header>
+
+        <h2 id="overview">What it does</h2>
+        <div class="grid">
+            <div class="card"><h4>Ticket analysis</h4><p>Search with JQL or plain English, then get AI insights on one ticket, a batch, or an epic.</p></div>
+            <div class="card"><h4>Bug reports</h4><p>Turn rough notes and screenshots into a complete Jira bug, with a duplicate check before it's created.</p></div>
+            <div class="card"><h4>Sprint &amp; release summaries</h4><p>Completion, scope change, carry-over, cycle time, and a GO / NO-GO release gate.</p></div>
+            <div class="card"><h4>Defect analysis</h4><p>Root-cause themes, time to resolve, reopen rate and leakage, each compared with the previous period.</p></div>
+            <div class="card"><h4>Regression tracing</h4><p>With GitHub or GitLab connected, shows which bugs were caused by recent changes and which were already in older code.</p></div>
+            <div class="card"><h4>Visual reports</h4><p>Priority, status, workload, epic progress and customer impact charts for any set of tickets.</p></div>
         </div>
 
-        <h2 id="getting-started">🚀 Getting Started</h2>
-        <p>Jira Compass is an AI-powered Chrome extension that helps you analyze Jira tickets and make smarter project management decisions. It connects to your Jira instance and uses artificial intelligence to provide insights about your tickets.</p>
+        <h2 id="setup">Setup</h2>
+        <p>Open the extension from the toolbar icon (pin it for quick access), then click the gear icon to open <strong>Settings</strong>. Each tab has a <em>Test</em> button. Use it to confirm a tab works before moving on.</p>
 
-        <h3>What Can Jira Compass Do?</h3>
-        <div class="feature-grid">
-            <div class="feature-card">
-                <h4>🔍 Smart Analysis</h4>
-                <p>Analyze individual tickets or groups of tickets using AI to identify patterns, risks, and opportunities.</p>
-            </div>
-            <div class="feature-card">
-                <h4>📊 Visual Reports</h4>
-                <p>Generate charts and graphs showing ticket distribution, priority trends, and team performance.</p>
-            </div>
-            <div class="feature-card">
-                <h4>🎯 Epic Management</h4>
-                <p>Track epic progress, analyze child tickets, and get insights about epic completion.</p>
-            </div>
-            <div class="feature-card">
-                <h4>📈 Trend Analysis</h4>
-                <p>Understand how your project is progressing over time with trend charts and burndown data.</p>
-            </div>
+        <h3>1. Connect Jira (required)</h3>
+        <ol class="steps">
+            <li>In <strong>Settings → Jira</strong>, enter your Jira URL (for example <code>https://company.atlassian.net</code>) and your login email.</li>
+            <li>Create an API token at <a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noopener">id.atlassian.com → Security → API tokens</a> and paste it in.</li>
+            <li>Click <em>Test Jira connection</em>.</li>
+        </ol>
+
+        <h3>2. Choose an AI provider (required)</h3>
+        <ol class="steps">
+            <li>In <strong>Settings → AI Settings</strong>, pick Gemini, OpenAI, Claude or Ollama.</li>
+            <li>Paste your API key. Ollama runs on your own computer and needs no key; see <a href="#ollama">Ollama</a>.</li>
+            <li>Pick a model. Once a key is entered, the list shows the models your account can actually use. Choose <em>Custom model ID…</em> to type any other ID.</li>
+            <li>Click <em>Test AI provider</em>. This sends one short prompt, so it uses a few tokens.</li>
+        </ol>
+
+        <h3>3. Connect GitHub or GitLab (optional)</h3>
+        <p>Only needed for <a href="#origin">regression tracing</a> in the defect analysis.</p>
+        <ol class="steps">
+            <li>In <strong>Settings → Git</strong>, choose GitHub or GitLab.</li>
+            <li><strong>Host:</strong> leave blank for github.com or gitlab.com, or enter your GitHub Enterprise or self-hosted GitLab URL. It must start with <code>https://</code>.</li>
+            <li><strong>Search scope</strong> (required, so the search never picks up unrelated public code):
+                <ul>
+                    <li>GitHub: <code>org:acme</code>, or one or more repositories like <code>repo:acme/api repo:acme/web</code>. A bare name such as <code>acme</code> is treated as <code>org:acme</code>.</li>
+                    <li>GitLab: your top-level group, for example <code>mindtickle</code>. A group includes <em>all</em> its subgroups and projects, so you don't list repos one by one. Separate several top-level groups with spaces (<code>mindtickle call-ai</code>). Leave it empty and click <em>Test git connection</em> for suggestions.</li>
+                </ul>
+            </li>
+            <li><strong>API token</strong> (read-only is enough):
+                <ul>
+                    <li>GitHub: a fine-grained token with <em>read</em> access to Contents, Pull requests and Metadata on those repositories, or a classic token with <code>repo</code>.</li>
+                    <li>GitLab: a personal access token with <code>read_api</code>.</li>
+                </ul>
+            </li>
+            <li>Click <em>Test git connection</em>. The first time, Chrome asks permission to call your git host. Click <strong>Allow</strong>; tracing can't work without it.</li>
+        </ol>
+
+        <h2 id="privacy">Privacy &amp; data</h2>
+        <div class="warn">
+            <p><strong>Sent to your AI provider</strong> (Google, OpenAI or Anthropic, under your own API key): ticket summaries, descriptions, recent comments, statuses, priorities and assignee names. With regression tracing on, the provider also receives the PR/MR titles and commit headlines behind each classified bug. Source code is never sent. With Ollama, all of this stays on your computer.</p>
+            <p><strong>Sent to your git host:</strong> searches for Jira keys, plus read-only requests for PR/MR diffs and blame. The extension never writes to git.</p>
+            <p><strong>Never sent anywhere else:</strong> nothing goes to the extension's authors. Report numbers are calculated in your browser.</p>
+            <p><strong>Where credentials live:</strong> your Jira token, AI keys and git token are stored only on this device (<code>chrome.storage.local</code>). They are not synced to your Google account, and <em>Export Settings</em> leaves them out.</p>
         </div>
+        <p>Check your company's policy before analysing confidential projects with a cloud AI provider.</p>
 
-        <h2 id="setup">⚙️ Initial Setup</h2>
-        
-        <h3>Step 1: Install the Extension</h3>
-        <div class="step">
-            <p>1. Install Jira Compass from the Chrome Web Store</p>
-            <p>2. Pin the extension to your browser toolbar for easy access</p>
-            <p>3. Click the compass icon to open the extension</p>
-        </div>
+        <h2 id="analysis">Ticket analysis</h2>
+        <ol class="steps">
+            <li><strong>Find tickets.</strong> Type JQL, or describe what you want in plain English, for example "high priority bugs assigned to me that are still open". Plain English is turned into JQL and checked by Jira's own parser. If Jira rejects it, the AI gets one attempt to fix it; if that fails too, the error is shown.</li>
+            <li><strong>Save queries you reuse</strong> as bookmarks next to the search box.</li>
+            <li><strong>Select tickets</strong> with the checkboxes and click <em>Analyze Selected</em>. You can analyse one ticket, a batch, or an epic with all its child tickets.</li>
+            <li><strong>Review the results:</strong> root cause, impact, risks and suggested next steps for each ticket. Export them as CSV (opens in Excel or Google Sheets) or JSON.</li>
+        </ol>
 
-        <h3>Step 2: Configure Jira Connection</h3>
-        <div class="step">
-            <p>1. Click the <span class="button-example">Settings</span> button (gear icon) in the top right</p>
-            <p>2. Go to the <strong>Jira</strong> tab</p>
-            <p>3. Enter your Jira information:</p>
-            <ul>
-                <li><strong>Jira URL:</strong> Your company's Jira address (e.g., https://company.atlassian.net)</li>
-                <li><strong>Email:</strong> Your Jira login email</li>
-                <li><strong>API Token:</strong> Create this in your Jira account settings</li>
-            </ul>
-        </div>
+        <h2 id="reports">Reports</h2>
+        <p>The <strong>Reports</strong> card has four tabs. In every report the numbers are calculated from Jira data, and every ticket the AI mentions is a link you can check.</p>
 
-        <div class="tip">
-            <strong>💡 How to Create a Jira API Token:</strong><br>
-            1. Go to your Jira account settings<br>
-            2. Click "Security" → "API tokens"<br>
-            3. Click "Create API token"<br>
-            4. Give it a name like "Jira Compass"<br>
-            5. Copy the token and paste it into the extension
-        </div>
+        <h3>Bug</h3>
+        <ol class="steps">
+            <li>Paste rough notes: what you did and what broke. The project and related ticket are filled in from the Jira page you're on.</li>
+            <li>Optionally attach screenshots or logs (images, video, PDF or text, up to 10 MB each).</li>
+            <li>Click <em>Draft bug with AI</em>, then edit the title, steps, expected and actual results, priority and component. Anything the notes didn't cover is marked "TBD" rather than invented.</li>
+            <li>Check the <em>Possible duplicates</em> list, then click <em>Create bug</em>. The issue is created with your attachments.</li>
+        </ol>
 
-        <h3>Step 3: Configure AI Settings</h3>
-        <div class="step">
-            <p>1. Go to the <strong>AI Settings</strong> tab</p>
-            <p>2. Choose your AI provider (Gemini, OpenAI, Claude, or Ollama)</p>
-            <p>3. Enter your API key for the chosen provider</p>
-            <p>4. Pick a model. Once your key is entered, the list shows the models your account can actually use. Choose <em>Custom model ID…</em> to type any other ID.</p>
-        </div>
+        <h3>Sprint / Release</h3>
+        <p>Pick a project, then a board and sprint, or a fix version. You get completion and story points, how much of the original plan was finished, scope added mid-sprint (from the issue history), carry-over, median cycle time, bugs, blockers, and a <strong>GO / GO WITH RISKS / NO-GO</strong> call. The release gate follows a fixed rule (set in <em>Customize</em>); the AI only explains the decision and can't change it.</p>
 
-        <h3 id="privacy">🔒 Privacy and data handling</h3>
-        <div class="warning">
-            <p><strong>What leaves your browser:</strong> when you run an AI feature, ticket summaries, descriptions, recent comments, statuses, priorities and assignee names are sent to the AI provider you chose (Google, OpenAI or Anthropic) under your own API key. With Ollama, the data goes only to the Ollama server on your computer.</p>
-            <p><strong>What never leaves:</strong> nothing is sent to the extension's authors. Report numbers are computed in the browser from Jira data.</p>
-            <p><strong>Where credentials live:</strong> your Jira token and AI keys are stored only on this device (<code>chrome.storage.local</code>). They are not synced to your Google account, and <em>Export Settings</em> leaves them out.</p>
-            <p>Check your company's policy before analysing confidential projects with a cloud AI provider.</p>
-        </div>
+        <h3>Customize</h3>
+        <p>Add team-specific instructions for each report type, such as audience, labels or risk areas, and set the severity of open bug that makes the release gate NO-GO.</p>
 
-        <h2 id="features">🎯 Main Features</h2>
-
-        <h3>JQL Query Generation</h3>
-        <p>Instead of writing complex JQL queries manually, you can describe what you want in plain English:</p>
-        <div class="step">
-            <p><strong>Example:</strong> "Show me all high priority bugs assigned to John that are still open"</p>
-            <p>The AI will convert this to proper JQL syntax automatically.</p>
-        </div>
-
-        <h3>Ticket Analysis</h3>
-        <p>Analyze tickets individually or in batches to get AI-powered insights:</p>
+        <h3>Sharing any report</h3>
         <ul>
-            <li><strong>Root Cause Analysis:</strong> Understand why issues occurred</li>
-            <li><strong>Impact Assessment:</strong> Evaluate the business impact of tickets</li>
-            <li><strong>Risk Identification:</strong> Spot potential problems early</li>
-            <li><strong>Recommendations:</strong> Get suggestions for resolution</li>
+            <li><strong>Copy Markdown</strong> or <strong>Download .md</strong> for docs and wikis.</li>
+            <li><strong>Copy Slack summary</strong> for a short channel update.</li>
+            <li><strong>Publish to Confluence</strong> creates a page in the space you name, using your Jira credentials.</li>
         </ul>
 
-        <h3>Epic Management</h3>
-        <p>Track and analyze epics with their child tickets:</p>
+        <h2 id="defects">Defect analysis</h2>
+        <p>Groups bugs into root-cause themes, measures how quickly they're fixed and how many reach production, and compares the period with the one before it.</p>
+
+        <h3>Choosing what to analyse</h3>
+        <div class="table-wrap"><table>
+            <thead><tr><th>Field</th><th>What it does</th></tr></thead>
+            <tbody>
+                <tr><td><strong>Project key</strong></td><td>Optional. <strong>Leave it blank to analyse bugs across every project you can see.</strong> It fills itself in from the Jira page you have open, so clear it for an organisation-wide report.</td></tr>
+                <tr><td><strong>Period</strong></td><td>Last 7 to 90 days. The previous period of the same length is used for comparison.</td></tr>
+                <tr><td><strong>Production scope</strong></td><td><em>All bugs</em> covers internal and production bugs together. <em>Production label</em> or <em>Environment ~ prod</em> limits the report to production defects and adds <strong>defect leakage</strong> (production bugs ÷ all bugs). <em>Custom clause…</em> takes any JQL condition.</td></tr>
+                <tr><td><strong>Use custom JQL</strong></td><td>Full control over the query. This skips the previous-period comparison and leakage.</td></tr>
+            </tbody>
+        </table></div>
+
+        <h3>Internal vs production (external) defects</h3>
         <ul>
-            <li>View epic progress and completion status</li>
-            <li>Analyze all child tickets at once</li>
-            <li>Get insights about epic health and risks</li>
-            <li>Track epic timeline and milestones</li>
+            <li><strong>Production defects:</strong> choose <em>Production label</em> or <em>Environment ~ prod</em>, or a custom clause matching how your team marks them, for example <code>labels = customer-reported</code>.</li>
+            <li><strong>Internal defects only</strong> (found before release): choose <em>Custom clause…</em> and enter
+                <pre><code>labels is EMPTY OR labels not in (production, prod)</code></pre>
+                Include <code>labels is EMPTY</code>. Jira's <code>not in</code> on its own also leaves out bugs with no labels at all, which would silently drop most internal bugs.</li>
         </ul>
 
-        <h2 id="analysis">🔍 Ticket Analysis</h2>
-
-        <h3>How to Analyze Tickets</h3>
-        <div class="step">
-            <p>1. <strong>Search for tickets:</strong> Use the search box to enter a JQL query or describe what you want</p>
-            <p>2. <strong>Select tickets:</strong> Choose individual tickets or select multiple using checkboxes</p>
-            <p>3. <strong>Run analysis:</strong> Click the "Analyze Selected" button</p>
-            <p>4. <strong>Review results:</strong> The AI will provide insights for each ticket</p>
-        </div>
-
-        <h3>Types of Analysis</h3>
-        <div class="feature-grid">
-            <div class="feature-card">
-                <h4>🔍 Individual Ticket Analysis</h4>
-                <p>Deep dive into a single ticket to understand its context, impact, and recommended actions.</p>
-            </div>
-            <div class="feature-card">
-                <h4>📊 Batch Analysis</h4>
-                <p>Analyze multiple tickets at once to identify patterns and common issues across your project.</p>
-            </div>
-            <div class="feature-card">
-                <h4>🎯 Epic Analysis</h4>
-                <p>Analyze an entire epic and all its child tickets to understand epic health and progress.</p>
-            </div>
-            <div class="feature-card">
-                <h4>🔄 Filter Analysis</h4>
-                <p>Apply filters to your ticket results and analyze only the tickets that match your criteria.</p>
-            </div>
-        </div>
-
-        <h2 id="stakeholder-reports">📝 Bug, Sprint/Release &amp; Defect Reports</h2>
-        <p>The <strong>Reports</strong> card at the top of the panel produces documents you can send to people. All numbers are computed from Jira data. The AI writes only the narrative, and every ticket it cites is a link you can check.</p>
-
-        <h3>Bug report</h3>
-        <div class="step">
-            <p>1. Paste rough notes (what you did, what broke). The project and related ticket are pre-filled from the Jira page you're on.</p>
-            <p>2. Optionally attach screenshots or logs (images, video, PDF or text, max 10 MB each).</p>
-            <p>3. Click <em>Draft bug with AI</em>, then edit the title, steps, expected/actual, priority and component.</p>
-            <p>4. Check the <em>Possible duplicates</em> list, then click <em>Create bug</em>. The issue is created with your attachments.</p>
-        </div>
-
-        <h3>Sprint / Release summary</h3>
-        <p>Pick a project, then a board and sprint (or a fix version). You get completion and story points, how much of the sprint plan was finished, scope added mid-sprint (from the issue changelog), carry-over, median cycle time, bugs, blockers (flagged or Highest priority) and a GO / GO WITH RISKS / NO-GO call.</p>
-
-        <h3>Production defect analysis</h3>
-        <p>Choose a project, period and production scope (e.g. <code>labels in (production, prod)</code>). You get defect count, median and p90 time to resolve, reopen rate, and defect leakage (production bugs ÷ all bugs). Each is compared with the previous period. The AI groups the bugs into root-cause themes, explains why each slipped through, and suggests prevention steps with owners.</p>
-
-        <h3>Sharing</h3>
+        <h3>What the report contains</h3>
         <ul>
-            <li><strong>Copy Markdown</strong> / <strong>Download .md</strong> for docs and wikis</li>
-            <li><strong>Copy Slack summary</strong> for a short channel update</li>
-            <li><strong>Publish to Confluence</strong> creates a page in the space you name, using your Jira credentials</li>
+            <li><strong>Key metrics:</strong> defects created, still open (and how many are high severity), resolved in the period, median and p90 time to resolve, reopen rate, bugs that failed QA verification, and leakage. Each is compared with the previous period.</li>
+            <li><strong>Weekly chart</strong> of bugs created vs resolved.</li>
+            <li><strong>Executive summary and root-cause themes:</strong> for each theme, the shared cause, why it slipped through, how to prevent it, and the tickets behind it.</li>
+            <li><strong>Recommendations</strong> with owner, priority and a measure of success, plus risks and the oldest open defects.</li>
+            <li><strong>Where these bugs came from (git)</strong>, when tracing is on. See below.</li>
         </ul>
-        <p>Use the <strong>Customize</strong> tab to add team-specific instructions for each report type (audience, labels, risk areas).</p>
+        <div class="note"><p><strong>How the AI is kept honest:</strong> the AI receives the calculated numbers as fixed facts and is told not to invent any. Any ticket key it cites that isn't in the data is removed before the report is shown.</p></div>
 
-        <h2 id="reports">📊 Visual Reports</h2>
+        <h2 id="origin">Regression vs existing bug (git tracing)</h2>
+        <p>With GitHub or GitLab connected, the Defects tab shows a <em>Trace where bugs came from in git</em> checkbox. When it's on, the report says, for each resolved bug, whether a <strong>recent change</strong> caused it or it had been sitting in <strong>older code</strong>.</p>
 
-        <h3>Available Report Types</h3>
-        <ul>
-            <li><strong>Priority Distribution:</strong> See how tickets are distributed across different priority levels</li>
-            <li><strong>Status Overview:</strong> Understand ticket status distribution</li>
-            <li><strong>Assignee Workload:</strong> View how work is distributed among team members</li>
-            <li><strong>Epic Progress:</strong> Track epic completion rates</li>
-            <li><strong>Trend Analysis:</strong> See how ticket metrics change over time</li>
-            <li><strong>Customer Impact:</strong> Understand which customers are most affected</li>
-        </ul>
+        <h3>How it works</h3>
+        <ol class="steps">
+            <li><strong>Find the fix.</strong> For each resolved bug (the 25 most recently resolved), it finds the oldest merged PR/MR whose title or description mentions the Jira key. The match is exact: <code>PAY-12</code> never matches <code>PAY-123</code>.</li>
+            <li><strong>Find what the fix changed.</strong> It takes the lines the fix deleted or modified. Tests, docs, lockfiles, blank lines, comments and whitespace-only edits are ignored, because they say nothing about the cause.</li>
+            <li><strong>Blame those lines.</strong> Looking at the code as it was just before the fix, it finds the commit that last touched each line. Commits made after the bug was reported are ignored, since they can't have caused it.</li>
+            <li><strong>Classify.</strong> The newest remaining commit is the likely cause. If it landed within the window you set (30 days by default) before the bug was reported, the bug is a likely regression.</li>
+        </ol>
 
-        <h3>How to Generate Reports</h3>
-        <div class="step">
-            <p>1. Load tickets using search or JQL query</p>
-            <p>2. Go to the "Visual Reports" tab</p>
-            <p>3. Click "Generate AI Insights" to create intelligent reports</p>
-            <p>4. Explore different chart types and views</p>
-            <p>5. Export reports as needed</p>
+        <div class="table-wrap"><table>
+            <thead><tr><th>Verdict</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td><span class="pill reg">Likely regression</span></td><td>The code the fix changed had been modified shortly before the bug was reported. The report links the change, and its Jira story, that probably caused it.</td></tr>
+                <tr><td><span class="pill old">Existing (older code)</span></td><td>The code had been in place longer than the window: a latent bug that testing missed.</td></tr>
+                <tr><td><span class="pill unk">Unknown</span></td><td>No fix PR/MR mentions the key, the fix only added code or touched tests, or the git host couldn't be reached. The reason is shown in the table.</td></tr>
+            </tbody>
+        </table></div>
+
+        <h3>What you get: conclusions, then evidence</h3>
+        <ol class="steps">
+            <li><strong>Findings (calculated from the trace):</strong> plain-English conclusions built by fixed rules, so they can't be hallucinated. For example: what share of bugs are regressions and what that means for where to invest, a single change behind several regressions, a component where most regressions cluster, and how long latent bugs went unnoticed. Each finding lists the bugs that support it.</li>
+            <li><strong>AI interpretation:</strong> the AI sees only bugs that were actually classified, and every point it makes must cite them. A point with no valid evidence is dropped.</li>
+            <li><strong>Evidence table:</strong> each bug, its verdict, the likely cause (linked), how old that code was when the bug was reported, and the fix PR/MR.</li>
+        </ol>
+
+        <div class="warn">
+            <p><strong>Read the verdicts as "likely", not proof.</strong> A large refactor or reformat that touched old lines can make an existing bug look like a regression. Open bugs can't be traced, because there's no fix to work back from yet.</p>
+            <p><strong>To get better coverage, put the Jira key in PR/MR titles or descriptions.</strong> When many bugs come back unknown, the report says so.</p>
         </div>
 
-        <h2 id="settings">⚙️ Settings & Configuration</h2>
+        <h2 id="visual">Visual reports</h2>
+        <p>Load tickets with a search, open <em>Visual Reports</em>, and click <em>Generate AI Insights</em>. Charts cover priority distribution, status vs priority, assignee workload, epic progress, time metrics, project bug distribution and customer impact.</p>
 
-        <h3>Jira Settings</h3>
+        <h2 id="settings">Settings reference</h2>
+        <div class="table-wrap"><table>
+            <thead><tr><th>Tab</th><th>Setting</th><th>Notes</th></tr></thead>
+            <tbody>
+                <tr><td>Jira</td><td>URL, email, API token</td><td>The token is stored on this device only.</td></tr>
+                <tr><td>AI Settings</td><td>Provider and model</td><td>Models are loaded live using your key; thinking models are marked. Custom IDs are allowed.</td></tr>
+                <tr><td>AI Settings</td><td>Max tokens</td><td>The maximum length of each AI response.</td></tr>
+                <tr><td>AI Settings</td><td>Temperature / Top-p</td><td>Used by Gemini 2.5, non-reasoning OpenAI models and Ollama. Thinking models (Claude, OpenAI o-series and GPT-5, Gemini 3) don't accept them, so the fields are disabled and nothing is sent. If a provider rejects them for any other model, the request is retried without them.</td></tr>
+                <tr><td>Git</td><td>Provider, host, scope, token</td><td>See <a href="#setup">setup step 3</a>. The token is stored on this device only.</td></tr>
+                <tr><td>Git</td><td>Regression window (days)</td><td>How recently the code must have changed before a bug was reported for it to count as a regression. The default is 30. Matching it to your release cycle works well, e.g. 14 for two-week sprints.</td></tr>
+                <tr><td>Display</td><td>Debug mode, cache</td><td>Debug mode writes detailed logs to the browser console. <em>Clear All Cache</em> clears cached Jira results.</td></tr>
+                <tr><td>Advanced</td><td>Refresh interval</td><td>Re-runs the current analysis every N minutes (0 = off). <em>Run all checks</em> tests everything at once.</td></tr>
+            </tbody>
+        </table></div>
+
+        <h3 id="ollama">Ollama (local models)</h3>
+        <p>Ollama runs AI models on your own computer, so no data leaves it. It must run on the default port <code>11434</code> and allow requests from the extension. Without that, you'll see <em>"Ollama rejected the extension origin (403)"</em>.</p>
         <ul>
-            <li><strong>Jira URL:</strong> Your Jira instance URL</li>
-            <li><strong>Email:</strong> Your Jira account email</li>
-            <li><strong>API Token:</strong> Authentication token for API access</li>
+            <li><strong>macOS, using the Ollama menu-bar app:</strong> the app ignores settings in your shell profile. Run the command below, then quit and reopen Ollama:
+                <pre><code>launchctl setenv OLLAMA_ORIGINS "chrome-extension://*"</code></pre>
+                This lasts until you restart your Mac. Run it again after a restart, or add it to a login item.</li>
+            <li><strong>Running Ollama from a terminal (any OS):</strong> start it with
+                <pre><code>OLLAMA_ORIGINS="chrome-extension://*" ollama serve</code></pre></li>
+            <li><strong>Windows app:</strong> add a user environment variable <code>OLLAMA_ORIGINS</code> = <code>chrome-extension://*</code>, then restart Ollama.</li>
         </ul>
 
-        <h3>AI Settings</h3>
+        <h2 id="limits">Limits</h2>
         <ul>
-            <li><strong>Provider:</strong> Choose between Gemini, OpenAI, Claude, or Ollama</li>
-            <li><strong>Model:</strong> Loaded live from your provider using your key; thinking models are marked. Custom IDs are allowed.</li>
-            <li><strong>API Keys:</strong> Stored on this device only</li>
-            <li><strong>Temperature / Top-p:</strong> Used by Gemini 2.5, non-reasoning OpenAI models and Ollama. Thinking/reasoning models (Claude, OpenAI o-series and GPT-5, Gemini 3) do not accept them, so the fields are disabled and nothing is sent. If a provider rejects them for another model, the extension retries without them.</li>
-            <li><strong>Max Tokens:</strong> Maximum length of each AI response</li>
+            <li><strong>Ticket analysis</strong> sends up to 10 tickets per AI call and stops at the first 300 tickets of a search. Narrow the JQL to analyse more.</li>
+            <li><strong>Defect analysis</strong> fetches up to 500 bugs per query and sends up to 150 of them to the AI for theme grouping. The report notes when either limit was reached.</li>
+            <li><strong>Git tracing</strong> covers the 25 most recently resolved bugs and up to 8 source files per fix. This keeps you within GitHub's search limit of 30 searches per minute. If the limit is hit anyway, the remaining bugs are marked unknown.</li>
+            <li><strong>Cost figures</strong> are estimates from list prices and approximate token counts.</li>
         </ul>
 
-        <h3>Ollama (local models)</h3>
+        <h2 id="troubleshooting">Troubleshooting</h2>
+        <div class="table-wrap"><table>
+            <thead><tr><th>Symptom</th><th>Fix</th></tr></thead>
+            <tbody>
+                <tr><td>Can't connect to Jira</td><td>Check the URL includes <code>https://</code>, and that your email and token are correct and the token hasn't expired. Use <em>Test Jira connection</em>.</td></tr>
+                <tr><td>AI calls fail</td><td>Check the key and your provider credit, or try another model. <em>Test AI provider</em> shows the exact error.</td></tr>
+                <tr><td>Ollama 403 error</td><td>Ollama isn't allowing the extension. See <a href="#ollama">Ollama</a>; on macOS, use the <code>launchctl</code> command.</td></tr>
+                <tr><td>"No defects matched that query"</td><td>Widen the period, clear the project key, or check the custom scope clause in Jira's own search first.</td></tr>
+                <tr><td>Report covers only one project</td><td>The project key was filled in from the open Jira page. Clear it to cover all projects.</td></tr>
+                <tr><td>No git checkbox in the Defects tab</td><td>Git isn't set up yet. Settings → Git needs a provider, a token <em>and</em> a search scope.</td></tr>
+                <tr><td>"No access to your git host yet"</td><td>Click <em>Test git connection</em> in Settings → Git and allow Chrome's permission prompt.</td></tr>
+                <tr><td>Git: token rejected (401) or access denied (403)</td><td>The token has expired or lacks scopes. GitHub needs read access to Contents and Pull requests; GitLab needs <code>read_api</code>. For GitHub organisations using SSO, authorise the token for the organisation.</td></tr>
+                <tr><td>Git: rate limit reached</td><td>Wait a few minutes and run the report again. GitHub allows 30 searches per minute.</td></tr>
+                <tr><td>Most bugs come back "Unknown"</td><td>Fix PRs/MRs don't mention the Jira key, or the scope doesn't include the repositories where the fixes live. Check the reason column in the evidence table.</td></tr>
+                <tr><td>Slow results</td><td>Analyse fewer tickets at once and use more specific JQL. Git tracing adds roughly a minute.</td></tr>
+            </tbody>
+        </table></div>
+
+        <h2 id="tips">Tips &amp; shortcuts</h2>
         <ul>
-            <li>Run Ollama on the default port 11434. No API key is needed.</li>
-            <li>Ollama must allow the extension's origin. Start it with <code>OLLAMA_ORIGINS=chrome-extension://* ollama serve</code> if you see a 403 error.</li>
+            <li>Use focused JQL, for example <code>project = PAY AND status = "In Progress"</code>, rather than loading everything.</li>
+            <li>Analyse related tickets together (same component, assignee or epic) so patterns stand out.</li>
+            <li>Run the defect analysis on a regular schedule, monthly or each release, and watch the trend arrows rather than single numbers.</li>
+            <li>Use <em>Customize</em> to tell the AI who the audience is and which areas are high risk.</li>
+            <li>If a single change shows up behind several regressions, hold a retro on that change and add tests around the code it touched.</li>
+        </ul>
+        <h3>Keyboard shortcuts</h3>
+        <ul>
+            <li><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd>: focus the search box</li>
+            <li><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>/</kbd>: open or close Settings</li>
+            <li><kbd>Esc</kbd>: close Settings</li>
         </ul>
 
-        <h3>Display &amp; Advanced Settings</h3>
-        <ul>
-            <li><strong>Debug Mode:</strong> Writes detailed logs to the browser console</li>
-            <li><strong>Cache Controls:</strong> Clear cached Jira results</li>
-            <li><strong>Refresh Interval:</strong> Re-run the current analysis every N minutes (0 = off)</li>
-        </ul>
-
-        <h3>Limits</h3>
-        <ul>
-            <li>Ticket analysis sends up to 10 tickets per AI call and stops at the first 300 tickets of a search. Narrow the JQL to analyse more.</li>
-            <li>AI-generated JQL is checked with Jira's own parser. If Jira rejects it, the AI gets one chance to fix it, and any remaining error is shown.</li>
-            <li>Cost figures are estimates from list prices and approximate token counts.</li>
-        </ul>
-
-        <h2 id="troubleshooting">🔧 Troubleshooting</h2>
-
-        <h3>Common Issues</h3>
-        
-        <div class="warning">
-            <h4>⚠️ Can't Connect to Jira</h4>
-            <p><strong>Solution:</strong></p>
-            <ul>
-                <li>Check your Jira URL is correct (include https://)</li>
-                <li>Verify your email and API token are correct</li>
-                <li>Make sure your API token hasn't expired</li>
-                <li>Check if your Jira instance is accessible</li>
-            </ul>
-        </div>
-
-        <div class="warning">
-            <h4>⚠️ AI Analysis Not Working</h4>
-            <p><strong>Solution:</strong></p>
-            <ul>
-                <li>Check your AI provider API key is valid</li>
-                <li>Verify you have sufficient API credits</li>
-                <li>Try switching to a different AI model</li>
-                <li>Check your internet connection</li>
-            </ul>
-        </div>
-
-        <div class="warning">
-            <h4>⚠️ Slow Performance</h4>
-            <p><strong>Solution:</strong></p>
-            <ul>
-                <li>Reduce the number of tickets analyzed at once</li>
-                <li>Use more specific JQL queries</li>
-                <li>Clear browser cache and restart Chrome</li>
-                <li>Check if other extensions are conflicting</li>
-            </ul>
-        </div>
-
-        <h2 id="tips">💡 Tips & Best Practices</h2>
-
-        <h3>Getting Better Results</h3>
-        <div class="tip">
-            <strong>🎯 Use Specific JQL Queries:</strong><br>
-            Instead of loading all tickets, use specific filters like "project = PROJ AND status = 'In Progress'" to get focused results.
-        </div>
-
-        <div class="tip">
-            <strong>📊 Analyze Related Tickets Together:</strong><br>
-            Group related tickets (same component, assignee, or epic) for better pattern recognition.
-        </div>
-
-        <div class="tip">
-            <strong>🔄 Regular Analysis:</strong><br>
-            Run analysis regularly (weekly or bi-weekly) to catch issues early and track progress.
-        </div>
-
-        <div class="tip">
-            <strong>📈 Use Bookmarks:</strong><br>
-            Save frequently used JQL queries as bookmarks for quick access.
-        </div>
-
-        <h3>Keyboard Shortcuts</h3>
-        <ul>
-            <li><strong>Ctrl/Cmd + K:</strong> Focus the search box</li>
-            <li><strong>Ctrl/Cmd + /:</strong> Open or close Settings</li>
-            <li><strong>Escape:</strong> Close Settings</li>
-        </ul>
-
-        <h3>Export Options</h3>
-        <p>You can export your data in multiple formats:</p>
-        <ul>
-            <li><strong>CSV:</strong> Opens directly in Excel or Google Sheets</li>
-            <li><strong>JSON:</strong> For technical integration</li>
-            <li><strong>Markdown:</strong> Download or copy any generated report</li>
-        </ul>
-
-        <h2>🆘 Need More Help?</h2>
-        <p>If you're still having issues or need additional features:</p>
-        <ul>
-            <li>Check the extension's GitHub repository for updates</li>
-            <li>Report bugs through the Chrome Web Store</li>
-            <li>Share feedback to help improve the extension</li>
-        </ul>
-
-        <div class="tip">
-            <strong>💫 Pro Tip:</strong><br>
-            The AI gets better results when you provide context. Instead of just analyzing tickets, add comments about what you're looking for or what problems you're trying to solve.
-        </div>
-
-        <hr style="margin: 40px 0; border: none; border-top: 1px solid #e2e8f0;">
-        
-        <p style="text-align: center; color: #64748b; margin-top: 40px;">
-            <strong>Jira Compass v1.3.0</strong><br>
-            AI-powered Jira analysis for smarter project management decisions
-        </p>
-    </div>
+        <footer>
+            <strong>Jira Compass v1.4.0</strong>: AI-assisted Jira analysis. The numbers are calculated from your Jira and git data; the AI writes only the narrative. Report problems or request features through the Chrome Web Store listing.
+        </footer>
+    </main>
+</div>
 </body>
-</html> 
+</html>

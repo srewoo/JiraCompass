@@ -81,7 +81,7 @@ test('cost estimate uses catalog prices and errs high for unknown models', () =>
 });
 
 test('secrets are split out of synced settings and export', () => {
-    const data = { jiraUrl: 'https://x.atlassian.net', jiraToken: 't', apiKey: 'g', claudeApiKey: 'c', openAIApiKey: 'o', llmModel: 'm' };
+    const data = { jiraUrl: 'https://x.atlassian.net', jiraToken: 't', apiKey: 'g', claudeApiKey: 'c', openAIApiKey: 'o', gitToken: 'gt', llmModel: 'm' };
     const { sync, local } = splitSecrets(data);
     assert.deepEqual(Object.keys(local).sort(), [...SECRET_KEYS].sort());
     assert.deepEqual(sync, { jiraUrl: 'https://x.atlassian.net', llmModel: 'm' });

@@ -7,6 +7,9 @@ import {
 import { callLLM } from '../llmService';
 import { getSettings, setSettings } from '../settingsStore';
 import { markdownToAdf } from '../adf.js';
+import { mapLimit } from '../utils.js';
+import { gitClient, gitConfigured, hasGitAccess } from '../gitApi.js';
+import { traceOrigins } from './origin.js';
 import { normalizeIssue, defectMetrics, deliveryMetrics } from './metrics.js';
 import {
     buildDefectPrompt, buildDeliveryPrompt, buildBugPrompt, parseJsonResponse,
@@ -19,22 +22,13 @@ import {
 const SETTINGS_KEYS = [
     'jiraUrl', 'jiraEmail', 'jiraToken', 'llmProvider', 'llmModel',
     'apiKey', 'openAIApiKey', 'claudeApiKey', 'tokenSize', 'reportInstructions', 'confluenceSpaceKey',
-    'releaseGateThreshold',
+    'releaseGateThreshold', 'gitProvider', 'gitHost', 'gitToken', 'gitScope', 'gitWindowDays',
 ];
 
 // ponytail: caps keep a report to a few dozen requests; raise once proven on big projects.
 export const MAX_REPORT_ISSUES = 500;
 const MAX_CHANGELOG_REFETCH = 40;
 const CHANGELOG_CONCURRENCY = 5;
-
-/** Runs `fn` over items with at most `limit` in flight, to stay under Jira rate limits. */
-async function mapLimit(items, limit, fn) {
-    const queue = [...items];
-    const workers = Array.from({ length: Math.min(limit, queue.length) }, async () => {
-        while (queue.length) await fn(queue.shift());
-    });
-    await Promise.all(workers);
-}
 
 export function loadSettings() {
     return getSettings(SETTINGS_KEYS).then((r) => ({
@@ -46,6 +40,7 @@ export function loadSettings() {
         instructions: r.reportInstructions || {},
         confluenceSpaceKey: r.confluenceSpaceKey || '',
         gateThreshold: r.releaseGateThreshold || 'critical',
+        git: { provider: r.gitProvider || '', host: r.gitHost || '', token: r.gitToken || '', scope: r.gitScope || '', windowDays: Number(r.gitWindowDays) || 30 },
     }));
 }
 
@@ -117,7 +112,19 @@ async function leakageFor(creds, scopedJql, allJql) {
     return all ? { prod, all, rate: prod / all } : null;
 }
 
-export async function runDefectReport({ jql, queries = null, title, onStage = () => {} }) {
+/** Git trace for the report. A git failure is reported in the section, never fails the whole report. */
+async function traceGit(git, issues, onStage) {
+    if (!gitConfigured(git)) return { error: 'Git is not set up. Add a GitHub/GitLab token and search scope in Settings → Git.' };
+    if (!(await hasGitAccess(git))) return { error: 'The extension has no access to your git host yet. Click "Test git connection" in Settings → Git to grant it.' };
+    onStage('Tracing bug origin in git…');
+    try {
+        return await traceOrigins(gitClient(git), issues, { windowDays: git.windowDays, onStage });
+    } catch (e) {
+        return { error: e.message };
+    }
+}
+
+export async function runDefectReport({ jql, queries = null, title, traceOrigin = false, onStage = () => {} }) {
     const s = await loadSettings();
     onStage('Fetching defects from Jira…');
     const [issues, totalMatched] = await Promise.all([
@@ -148,13 +155,15 @@ export async function runDefectReport({ jql, queries = null, title, onStage = ()
         }
     }
     const metrics = defectMetrics(issues, { since: queries?.since, resolvedCohort });
+    const origin = traceOrigin ? await traceGit(s.git, issues, onStage) : null;
+    const originKeys = new Set((origin?.items || []).filter(i => i.verdict !== 'unknown').map(i => i.key));
 
     onStage(`Clustering ${Math.min(issues.length, MAX_TICKETS_IN_PROMPT)} defects into root-cause themes…`);
-    const raw = await askJson(buildDefectPrompt(issues, metrics, s.instructions.defect), s.llm);
-    const analysis = coerceDefectAnalysis(raw, new Set(issues.map(i => i.key)));
+    const raw = await askJson(buildDefectPrompt(issues, metrics, s.instructions.defect, origin), s.llm);
+    const analysis = coerceDefectAnalysis(raw, new Set(issues.map(i => i.key)), originKeys);
 
     const ctx = {
-        title, jql, metrics, previous, analysis, leakage, jiraUrl: s.creds.jiraUrl,
+        title, jql, metrics, previous, analysis, leakage, origin, jiraUrl: s.creds.jiraUrl,
         totalMatched: totalMatched ?? issues.length, analysedCount: Math.min(issues.length, MAX_TICKETS_IN_PROMPT),
         resolvedCapped: Boolean(resolvedCohort?.capped),
     };
