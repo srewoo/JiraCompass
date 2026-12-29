@@ -1,25 +1,15 @@
 import React, { useId, useMemo, useState } from 'react';
 import showdown from 'showdown';
-import { Copy, Download, Share2, Check, Loader, ExternalLink } from 'lucide-react';
 import { createConfluencePage } from '../jiraApi';
 import { loadSettings, saveSetting } from '../reports/service';
+import { downloadFile } from '../download.js';
+import { Button, Field } from './ui';
 import { ErrorBox } from './reportUi';
 
 const converter = new showdown.Converter({ tables: true, openLinksInNewWindow: true, simpleLineBreaks: false });
 
 // Confluence storage format is XHTML: void tags must self-close.
 const toXhtml = (html) => html.replace(/<(br|hr|img)([^>]*?)\s*\/?>/g, '<$1$2 />');
-
-const btn = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border border-slate-200 bg-white hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 disabled:opacity-50 disabled:cursor-not-allowed';
-
-function downloadText(text, filename) {
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
-}
 
 // Minute precision so re-publishing the same report on the same day doesn't collide on title.
 const stamp = () => {
@@ -70,48 +60,40 @@ export default function ReportOutput({ report, children }) {
     };
 
     const slug = report.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    const copyLabel = (what, label) => (copied === what ? <><Check size={14} /> Copied</> : <><Copy size={14} /> {label}</>);
+    const label = (what, text) => (copied === what ? 'Copied' : text);
 
     return (
-        <div className="mt-4 border border-slate-200 rounded-lg bg-white">
-            <div className="flex flex-wrap gap-2 p-3 border-b border-slate-200 bg-slate-50 rounded-t-lg">
-                <button className={btn} onClick={() => onCopy('md', report.markdown)}>{copyLabel('md', 'Copy Markdown')}</button>
-                {report.slack && <button className={btn} onClick={() => onCopy('slack', report.slack)}>{copyLabel('slack', 'Copy Slack summary')}</button>}
-                <button className={btn} onClick={() => downloadText(report.markdown, `${slug}.md`)}>
-                    <Download size={14} /> Download .md
-                </button>
-                <button className={btn} onClick={openPublish} aria-expanded={publish.open}>
-                    <Share2 size={14} /> Publish to Confluence
-                </button>
-                <span className="sr-only" aria-live="polite">{copied ? 'Copied to clipboard' : ''}</span>
+        <div className="panel mt-8">
+            {children}
+            <div className="flex flex-wrap gap-2 p-4 border-b">
+                <Button onClick={() => onCopy('md', report.markdown)}>{label('md', 'Copy Markdown')}</Button>
+                {report.slack && <Button onClick={() => onCopy('slack', report.slack)}>{label('slack', 'Copy Slack summary')}</Button>}
+                <Button onClick={() => downloadFile(report.markdown, `${slug}.md`, 'text/markdown;charset=utf-8')}>Download .md</Button>
+                <Button onClick={openPublish} aria-expanded={publish.open}>Publish to Confluence</Button>
+                <span className="sr-only" role="status">{copied ? 'Copied to clipboard' : ''}</span>
             </div>
-            {copyError && <div className="px-3"><ErrorBox error={copyError} /></div>}
-
+            {copyError && <div className="p-4 border-b"><ErrorBox error={copyError} /></div>}
             {publish.open && (
-                <div className="p-3 border-b border-slate-200 bg-sky-50 text-sm">
+                <div className="p-4 border-b">
                     {publish.url ? (
-                        <a href={publish.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sky-700 font-semibold underline">
-                            Published — open page <ExternalLink size={14} />
-                        </a>
+                        <p role="status">Published. <a href={publish.url} target="_blank" rel="noreferrer" className="link">Open the page</a></p>
                     ) : (
-                        <form className="flex flex-wrap items-center gap-2" onSubmit={e => { e.preventDefault(); doPublish(); }}>
-                            <label htmlFor={spaceId} className="font-medium text-slate-700">Space key</label>
-                            <input id={spaceId} value={publish.space} onChange={e => setPublish(p => ({ ...p, space: e.target.value.startsWith('~') ? e.target.value : e.target.value.toUpperCase() }))}
-                                placeholder="e.g. ENG" className="border border-slate-300 rounded px-2 py-1 w-28" />
-                            <button type="submit" className={btn} disabled={publish.busy}>
-                                {publish.busy ? <Loader size={14} className="animate-spin" /> : <Share2 size={14} />} Publish
-                            </button>
-                            <button type="button" className="text-xs text-slate-600 underline" onClick={() => setPublish(p => ({ ...p, open: false }))}>Cancel</button>
+                        <form noValidate className="space-y-3 max-w-prose" onSubmit={e => { e.preventDefault(); doPublish(); }}>
+                            <Field id={spaceId} label="Confluence space key" error={publish.error} hint="Creates a new page in this space.">
+                                <input id={spaceId} className="input" placeholder="ENG" value={publish.space}
+                                    onChange={e => setPublish(p => ({ ...p, error: '', space: e.target.value.startsWith('~') ? e.target.value : e.target.value.toUpperCase() }))} />
+                            </Field>
+                            <div className="flex gap-2">
+                                <button type="submit" className="btn btn-secondary" disabled={publish.busy}>{publish.busy ? 'Publishing…' : 'Publish'}</button>
+                                <Button variant="ghost" onClick={() => setPublish(p => ({ ...p, open: false }))}>Cancel</Button>
+                            </div>
                         </form>
                     )}
-                    {publish.error && <p role="alert" className="mt-2 text-red-700">{publish.error}</p>}
                 </div>
             )}
 
-            {children}
-
             {/* Safe: every Jira/AI string is HTML-escaped in src/reports/markdown.js before conversion. */}
-            <article className="report-prose p-4 text-sm text-slate-800" dangerouslySetInnerHTML={{ __html: html }} />
+            <article className="report-prose p-4" dangerouslySetInnerHTML={{ __html: html }} />
         </div>
     );
 }

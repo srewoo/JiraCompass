@@ -2,57 +2,168 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Side Panel Specific Styles */
-body {
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
+/* Tokens. Documented in DESIGN.md; contrast is measured in test/design.test.mjs. */
+:root {
+  color-scheme: light;
+  --page: #f4f6f9;
+  --surface: #ffffff;
+  --raised: #ffffff;
+  --sunken: #eaeff5;
+  --ink: #14202e;
+  --muted: #4a5a6d;
+  --line: rgba(20, 32, 46, 0.1);
+  --control: #75859a;
+  --accent: #0057d9;
+  --accent-hover: #0048b5;
+  --accent-on: #ffffff;
+  --accent-ink: #0050c8;
+  --accent-soft: #e3edfd;
+  --danger: #ad2219;
+  --danger-soft: #fcebe9;
+  --warn: #744700;
+  --warn-soft: #fcf1dc;
+  --ok: #17663a;
+  --ok-soft: #e3f3e9;
+  --bar: #5b7089;
+  --viz-created: #2a78d6;
+  --viz-resolved: #d4541f;
+  --shadow-overlay: 0 8px 24px rgba(20, 32, 46, 0.18);
+  --scrim: rgba(20, 32, 46, 0.45);
 }
 
-#root {
-  width: 100%;
-  height: 100vh;
-  overflow: auto;
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0e141b;
+    --surface: #161e27;
+    --raised: #1e2833;
+    --sunken: #222e3a;
+    --ink: #e6ebf1;
+    --muted: #a3b1c1;
+    --line: rgba(230, 235, 241, 0.1);
+    --control: #708296;
+    --accent: #6aa5ff;
+    --accent-hover: #8dbaff;
+    --accent-on: #08182d;
+    --accent-ink: #8dbaff;
+    --accent-soft: #17304f;
+    --danger: #ffa299;
+    --danger-soft: #3a1b1a;
+    --warn: #f2be6a;
+    --warn-soft: #33260f;
+    --ok: #7fd1a0;
+    --ok-soft: #14301f;
+    --bar: #8599ae;
+    --viz-created: #4a8ff0;
+    --viz-resolved: #d9693a;
+    --shadow-overlay: 0 8px 24px rgba(4, 8, 13, 0.6);
+    --scrim: rgba(4, 8, 13, 0.6);
+  }
 }
 
-/* Ensure smooth scrolling in side panel */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(155, 155, 155, 0.5) transparent;
+@layer base {
+  body { @apply m-0 overflow-hidden bg-page text-ink font-sans text-sm; }
+  #root { width: 100%; height: 100vh; overflow: auto; scrollbar-gutter: stable; }
+  * { scrollbar-width: thin; scrollbar-color: var(--control) transparent; }
+  :focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  ::placeholder { color: var(--muted) !important; opacity: 1; }
+  summary { cursor: pointer; }
 }
 
-*::-webkit-scrollbar {
-  width: 8px;
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 px-3 rounded font-semibold text-sm border border-transparent;
+    min-height: 32px;
+    transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+  }
+  .btn:disabled { @apply cursor-not-allowed bg-sunken text-muted border-transparent; }
+  .btn-primary { @apply bg-accent text-accent-on px-4; min-height: 40px; }
+  .btn-primary:hover:enabled { @apply bg-accent-hover; }
+  .btn-secondary { @apply bg-surface text-ink border-control; }
+  .btn-secondary:hover { @apply bg-sunken; }
+  .btn-ghost { @apply text-ink; }
+  .btn-ghost:hover { @apply bg-sunken; }
+  .btn-danger { @apply bg-danger-soft text-danger border-danger; }
+  .btn:active:enabled { transform: translateY(1px); }
+  .btn[aria-busy='true'] { cursor: progress; }
+  .btn-icon { @apply px-0; width: 32px; }
+
+  .link { @apply text-accent-ink underline; text-underline-offset: 2px; }
+  .link:hover { text-decoration-thickness: 2px; }
+
+  .input { @apply block w-full bg-surface text-ink border border-control rounded px-3 py-2 text-sm; min-height: 40px; }
+  /* Chevron as two triangles, so it follows the theme and keeps a proper right margin. */
+  select.input {
+    @apply pr-8 truncate;
+    appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: right 16px center, right 12px center;
+    background-size: 4px 4px;
+    background-repeat: no-repeat;
+  }
+  .input:hover:enabled { border-color: var(--ink); }
+  .input:disabled { @apply cursor-not-allowed bg-sunken text-muted; }
+  .input[aria-invalid='true'] { border-color: var(--danger); }
+  input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); }
+
+  /* relative keeps absolutely placed screen-reader text inside a scrolling panel */
+  .panel { @apply relative bg-surface border rounded-lg; }
+  .wrap-any { overflow-wrap: anywhere; }
+  .badge { @apply inline-block px-2 rounded-sm text-xs font-semibold whitespace-nowrap bg-sunken text-ink; }
+
+  .tab { @apply inline-flex items-center px-2 font-semibold text-muted; min-height: 40px; box-shadow: inset 0 0 0 transparent; transition: box-shadow 150ms ease-out, color 150ms ease-out; }
+  .tab:hover { @apply text-ink; }
+  .tab[aria-selected='true'] { @apply text-ink; box-shadow: inset 0 -2px 0 var(--accent); }
+  .tab:focus-visible { outline-offset: -2px; }
+
+  /* Outer radius 8 - padding 4 = inner radius 4. */
+  .segmented { @apply inline-flex flex-wrap gap-1 p-1 rounded bg-sunken; }
+  .segmented label { @apply inline-flex items-center px-3 rounded-sm font-semibold text-muted cursor-pointer; min-height: 32px; transition: background-color 150ms ease-out; }
+  .segmented label:hover { @apply text-ink; }
+  .segmented label:has(:checked) { @apply bg-surface text-ink; box-shadow: 0 0 0 1px var(--control); }
+  .segmented label:has(:focus-visible) { outline: 2px solid var(--accent-ink); outline-offset: 1px; }
+
+  .data-table { @apply w-full text-sm text-left; font-variant-numeric: tabular-nums; }
+  .data-table th { @apply px-3 py-2 text-xs font-semibold text-muted whitespace-nowrap border-b; }
+  .data-table td { @apply px-3 py-2 align-top border-b; }
+  .data-table tbody tr:last-child td { border-bottom: 0; }
+  .data-table .num { @apply text-right; }
+
+  .skeleton { @apply rounded-sm bg-sunken; animation: skeleton 1.4s ease-in-out infinite; }
+
+  .drawer { @apply bg-surface text-ink p-0 border-0 shadow-overlay; position: fixed; inset: 0 0 0 auto; margin: 0; width: 100%; max-width: 480px; height: 100%; max-height: none; }
+  .drawer[open] { display: flex; flex-direction: column; animation: drawer-in 200ms ease-out; }
+  .drawer::backdrop { background: var(--scrim); }
 }
 
-*::-webkit-scrollbar-track {
-  background: transparent;
+@keyframes skeleton { 50% { opacity: 0.5; } }
+@keyframes drawer-in { from { transform: translateX(32px); opacity: 0; } }
+
+@media (pointer: coarse) {
+  .btn, .input, .tab, .segmented label { min-height: 44px; }
+  .btn-icon { width: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-*::-webkit-scrollbar-thumb {
-  background-color: rgba(155, 155, 155, 0.5);
-  border-radius: 20px;
-  border: transparent;
-}
-
-*::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(155, 155, 155, 0.7);
-}
-
-/* Rendered report Markdown (no typography plugin installed) */
-.report-prose h1 { @apply text-xl font-bold text-slate-900 mb-3; }
-.report-prose h2 { @apply text-base font-semibold text-slate-900 mt-5 mb-2 pb-1 border-b border-slate-200; }
-.report-prose h3 { @apply text-sm font-semibold text-slate-800 mt-3 mb-1; }
-.report-prose p { @apply my-2 leading-relaxed; }
+/* Rendered report Markdown */
+.report-prose { @apply text-sm text-ink; overflow-wrap: anywhere; }
+.report-prose > p, .report-prose > ul, .report-prose > ol, .report-prose > blockquote { max-width: 70ch; }
+.report-prose h1 { @apply text-lg font-semibold mb-3; letter-spacing: -0.02em; }
+.report-prose h2 { @apply text-md font-semibold mt-8 mb-2; }
+.report-prose h3 { @apply text-sm font-semibold mt-4 mb-1; }
+.report-prose p { @apply my-2; }
 .report-prose ul, .report-prose ol { @apply my-2 pl-5 space-y-1; }
 .report-prose ul { @apply list-disc; }
 .report-prose ol { @apply list-decimal; }
-.report-prose a { @apply text-sky-700 underline; }
-.report-prose code { @apply bg-slate-100 px-1 rounded text-xs break-all; }
-.report-prose blockquote { @apply border-l-4 border-sky-300 pl-3 italic text-slate-700 my-3; }
-.report-prose { overflow-wrap: anywhere; }
-.report-prose table { @apply block w-full overflow-x-auto text-xs my-2 border-collapse; }
-.report-prose th, .report-prose td { @apply border border-slate-200 px-2 py-1 text-left align-top; }
-.report-prose th { @apply bg-slate-50 font-semibold; }
-.report-prose hr { @apply my-4 border-slate-200; }
-.report-prose em { @apply text-slate-500; }
+.report-prose a { @apply text-accent-ink underline; }
+.report-prose code { @apply bg-sunken px-1 rounded-sm text-xs font-mono break-all; }
+.report-prose blockquote { @apply bg-sunken rounded px-3 py-2 my-3; }
+.report-prose table { @apply block w-full overflow-x-auto text-xs my-3 border-collapse; font-variant-numeric: tabular-nums; }
+.report-prose th, .report-prose td { @apply border-b px-2 py-2 text-left align-top; overflow-wrap: normal; min-width: 64px; }
+.report-prose td:first-child a { white-space: nowrap; }
+.report-prose th { @apply font-semibold text-muted; }
+.report-prose hr { @apply my-6; }
+.report-prose em { @apply text-muted not-italic; }

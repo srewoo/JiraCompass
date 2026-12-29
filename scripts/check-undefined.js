@@ -9,7 +9,7 @@ const GLOBALS = new Set([
     'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'requestAnimationFrame', 'cancelAnimationFrame',
     'fetch', 'URL', 'URLSearchParams', 'Blob', 'File', 'FileReader', 'FormData', 'AbortController', 'Event',
     'alert', 'confirm', 'prompt', 'btoa', 'atob', 'JSON', 'Math', 'Date', 'Number', 'String', 'Boolean', 'Array',
-    'Object', 'Promise', 'Map', 'Set', 'WeakMap', 'Error', 'TypeError', 'RegExp', 'Symbol', 'Intl', 'Infinity',
+    'Object', 'Promise', 'Map', 'Set', 'WeakMap', 'Error', 'TypeError', 'SyntaxError', 'RegExp', 'Symbol', 'Intl', 'Infinity',
     'NaN', 'undefined', 'isNaN', 'isFinite', 'parseInt', 'parseFloat', 'encodeURIComponent', 'decodeURIComponent',
     'structuredClone', 'queueMicrotask', 'performance', 'HTMLElement', 'Node', 'MutationObserver', 'ResizeObserver',
     'getComputedStyle', 'process', 'require', 'module', '__dirname', 'globalThis', 'arguments',

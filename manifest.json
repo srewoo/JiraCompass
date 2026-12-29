@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Jira Compass - AI Ticket Analysis",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "AI Jira analysis plus one-click bug reports, sprint/release summaries and production defect analysis.",
   "short_name": "Jira Compass",
   "author": "Jira Compass Team",

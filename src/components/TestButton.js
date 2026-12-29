@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle, Loader, PlayCircle, XCircle } from 'lucide-react';
+import { Alert, Button } from './ui';
 
 /**
  * Runs `run()` (resolving to { ok, message }) and shows the result under the button.
  * The result clears whenever `resetKey` changes, so an edit never leaves a stale "Connected".
  */
-export const TestButton = ({ label = 'Test', run, resetKey }) => {
+export const TestButton = ({ label = 'Test', hint, run, resetKey }) => {
     const [state, setState] = useState({ status: 'idle', message: '' });
     useEffect(() => setState({ status: 'idle', message: '' }), [resetKey]);
 
@@ -16,25 +16,12 @@ export const TestButton = ({ label = 'Test', run, resetKey }) => {
     };
 
     const running = state.status === 'running';
+    const finished = state.status === 'ok' || state.status === 'fail';
     return (
         <div className="space-y-2">
-            <button
-                type="button"
-                onClick={onClick}
-                disabled={running}
-                className="inline-flex items-center gap-2 px-3 py-2 rounded-md text-sm font-semibold border border-blue-300 text-blue-700 bg-white hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:opacity-60 disabled:cursor-wait"
-            >
-                {running ? <Loader size={16} className="animate-spin" /> : <PlayCircle size={16} />}
-                {running ? 'Testing…' : label}
-            </button>
-            <div role="status" aria-live="polite">
-                {(state.status === 'ok' || state.status === 'fail') && (
-                    <div className={`flex items-start gap-2 p-2 rounded-md text-xs border ${state.status === 'ok' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
-                        {state.status === 'ok' ? <CheckCircle size={14} className="mt-0.5 flex-shrink-0" /> : <XCircle size={14} className="mt-0.5 flex-shrink-0" />}
-                        <span className="whitespace-pre-line break-words">{state.message}</span>
-                    </div>
-                )}
-            </div>
+            <Button busy={running} onClick={onClick}>{running ? 'Testing…' : label}</Button>
+            {hint && <p className="text-xs text-muted">{hint}</p>}
+            {finished && <Alert tone={state.status === 'ok' ? 'ok' : 'danger'}><p className="whitespace-pre-line">{state.message}</p></Alert>}
         </div>
     );
 };

@@ -95,3 +95,22 @@ export function parseRecommendations(text) {
 
     return recommendations.filter(r => r.trim().length > 0);
 }
+
+const EMOJI = /[\p{Extended_Pictographic}\uFE0F]/gu;
+
+/**
+ * One recommendation string -> { priority, action, details: [{ label, text }] } for display.
+ * The emoji markers exist so the reply can be parsed; the UI shows plain labels instead.
+ */
+export function splitRecommendation(text) {
+    const [first = '', ...rest] = text.split('\n').map(l => l.replace(EMOJI, '').trim()).filter(Boolean);
+    const lead = first.replace(/^(\d+\.|-+)\s*/, '').match(/^\[?(HIGH|MEDIUM|LOW)\]?:\s*(.*)$/i);
+    return {
+        priority: lead ? lead[1][0].toUpperCase() + lead[1].slice(1).toLowerCase() : null,
+        action: lead ? lead[2] : first.replace(/^(\d+\.|-+)\s*/, ''),
+        details: rest.map((line) => {
+            const m = line.match(/^([A-Z][\w ]{2,24}):\s*(.+)$/);
+            return m ? { label: m[1], text: m[2] } : { label: '', text: line };
+        }),
+    };
+}

@@ -1,219 +1,153 @@
-import React, { useState } from 'react';
+import React, { Fragment, useState } from 'react';
 import Papa from 'papaparse';
-import { ChevronDown, Loader } from 'lucide-react';
-import { HelpTooltip } from './HelpTooltip';
-import { ErrorDisplay } from './ErrorDisplay';
-import { ERROR_TYPES, JiraError } from '../jiraApi';
+import { ArrowDown, ArrowUp, ChevronDown } from 'lucide-react';
+import { downloadFile } from '../download.js';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import { Alert, Button, PriorityBadge, Section } from './ui';
 
-// Results Table Component
-export const ResultsTable = ({ tickets, setTickets, requestSort, getClassNamesFor, isLoading, setIsLoading, apiKey, selectedTicketIds, onSelectTicket, onSelectAllTickets, analysisError, setAnalysisError }) => {
-    const [showModal, setShowModal] = useState(false);
+const PAGE = 50;
+const COLUMNS = [
+    { key: 'ticket', label: 'Ticket' }, { key: 'summary', label: 'Summary' }, { key: 'rca', label: 'Root cause (AI)' },
+    { key: 'impact', label: 'Impact (AI)' }, { key: 'status', label: 'Status' }, { key: 'priority', label: 'Priority' },
+    { key: 'created', label: 'Created' }, { key: 'assignee', label: 'Assignee' },
+];
 
-    const download = (content, type, filename) => {
-        const url = URL.createObjectURL(new Blob([content], { type }));
-        const link = document.createElement('a');
-        link.href = url;
-        link.setAttribute('download', filename);
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
-    };
+// The BOM makes Excel read the file as UTF-8, so non-ASCII names and summaries survive.
+const exportCsv = (tickets) => downloadFile(`\uFEFF${Papa.unparse(tickets)}`, 'jira_analysis.csv', 'text/csv;charset=utf-8');
+const exportJson = (tickets) => downloadFile(JSON.stringify(tickets, null, 2), 'jira_analysis.json');
 
-    // The BOM makes Excel read the file as UTF-8, so non-ASCII names and summaries survive.
-    const handleExportCSV = () => download('﻿' + Papa.unparse(tickets), 'text/csv;charset=utf-8;', 'jira_analysis.csv');
-    const handleExportJSON = () => download(JSON.stringify(tickets, null, 2), 'application/json', 'jira_analysis.json');
+const date = (v) => (v ? new Date(v).toLocaleDateString() : '');
 
-    const priorityColor = (priority) => {
-        switch(priority) {
-            case 'Highest': return 'bg-red-500/20 text-red-500 border border-red-500/30';
-            case 'High': return 'bg-orange-500/20 text-orange-500 border border-orange-500/30';
-            case 'Medium': return 'bg-yellow-500/20 text-yellow-500 border border-yellow-500/30';
-            case 'Low': return 'bg-green-500/20 text-green-500 border border-green-500/30';
-            default: return 'bg-slate-500/20 text-slate-500';
-        }
-    };
-    
+export function TicketLink({ id, jiraUrl }) {
+    if (!jiraUrl) return <span className="font-mono">{id}</span>;
+    return <a className="link font-mono whitespace-nowrap" href={`${jiraUrl.replace(/\/$/, '')}/browse/${id}`} target="_blank" rel="noopener noreferrer">{id}</a>;
+}
+
+function ExpandButton({ ticket, open, onToggle }) {
     return (
-    <div className="bg-white rounded-xl shadow-md overflow-hidden">
-        <div className="p-4 flex justify-between items-center flex-wrap gap-4">
-            <h2 className="text-lg font-semibold">Analysis Results</h2>
-            <div className="flex items-center space-x-2">
-                <HelpTooltip content="Export as CSV (opens in Excel and Google Sheets)">
-                    <button onClick={handleExportCSV} className="bg-slate-200 px-2 py-1 rounded text-xs font-semibold hover:bg-slate-300">CSV</button>
-                </HelpTooltip>
-                <HelpTooltip content="Export data as JSON file">
-                    <button onClick={handleExportJSON} className="bg-slate-200 px-2 py-1 rounded text-xs font-semibold hover:bg-slate-300">JSON</button>
-                </HelpTooltip>
-                <HelpTooltip content="Open results in a larger modal window">
-                    <button onClick={() => setShowModal(true)} className="bg-slate-200 px-2 py-1 rounded text-xs font-semibold hover:bg-slate-300">Expand</button>
-                </HelpTooltip>
-            </div>
-        </div>
-        <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left min-w-[1200px]">
-                <thead className="bg-slate-100 border-b border-slate-200">
+        <button type="button" className="btn btn-ghost btn-icon" aria-expanded={open} aria-label={`Full analysis of ${ticket.id}`} title="Full analysis" onClick={onToggle}>
+            <ChevronDown size={16} aria-hidden="true" className={open ? 'rotate-180' : ''} />
+        </button>
+    );
+}
+
+const FullAnalysis = ({ ticket }) => (
+    <p className="whitespace-pre-line break-words max-w-prose p-3 rounded bg-sunken">{ticket.analysis || 'No analysis text for this ticket.'}</p>
+);
+
+function WideTable({ tickets, jiraUrl, open, toggle, requestSort, sortOf }) {
+    return (
+        <div className="panel overflow-x-auto">
+            <table className="data-table">
+                <thead>
                     <tr>
-                        <th scope="col" className="px-3 py-3 font-medium cursor-pointer w-24" onClick={() => requestSort('ticket')}>
-                            Ticket ID 
-                            <ChevronDown size={14} className={`inline-block ml-1 transition-transform ${getClassNamesFor('ticket') === 'ascending' ? 'rotate-180' : ''} ${getClassNamesFor('ticket') ? 'opacity-100' : 'opacity-30'}`} />
-                        </th>
-                        <th scope="col" className="px-3 py-3 font-medium cursor-pointer w-80" onClick={() => requestSort('summary')}>
-                            Summary 
-                            <ChevronDown size={14} className={`inline-block ml-1 transition-transform ${getClassNamesFor('summary') === 'ascending' ? 'rotate-180' : ''} ${getClassNamesFor('summary') ? 'opacity-100' : 'opacity-30'}`} />
-                        </th>
-                        <th scope="col" className="px-3 py-3 font-medium cursor-pointer w-64" onClick={() => requestSort('rca')}>
-                            RCA (AI) 
-                            <ChevronDown size={14} className={`inline-block ml-1 transition-transform ${getClassNamesFor('rca') === 'ascending' ? 'rotate-180' : ''} ${getClassNamesFor('rca') ? 'opacity-100' : 'opacity-30'}`} />
-                        </th>
-                        <th scope="col" className="px-3 py-3 font-medium cursor-pointer w-40" onClick={() => requestSort('impact')}>
-                            Impact Area (AI) 
-                            <ChevronDown size={14} className={`inline-block ml-1 transition-transform ${getClassNamesFor('impact') === 'ascending' ? 'rotate-180' : ''} ${getClassNamesFor('impact') ? 'opacity-100' : 'opacity-30'}`} />
-                        </th>
-                        <th scope="col" className="px-3 py-3 font-medium cursor-pointer w-24" onClick={() => requestSort('status')}>
-                            Status 
-                            <ChevronDown size={14} className={`inline-block ml-1 transition-transform ${getClassNamesFor('status') === 'ascending' ? 'rotate-180' : ''} ${getClassNamesFor('status') ? 'opacity-100' : 'opacity-30'}`} />
-                        </th>
-                        <th scope="col" className="px-3 py-3 font-medium cursor-pointer w-24" onClick={() => requestSort('priority')}>
-                            Priority 
-                            <ChevronDown size={14} className={`inline-block ml-1 transition-transform ${getClassNamesFor('priority') === 'ascending' ? 'rotate-180' : ''} ${getClassNamesFor('priority') ? 'opacity-100' : 'opacity-30'}`} />
-                        </th>
-                        <th scope="col" className="px-3 py-3 font-medium cursor-pointer w-32" onClick={() => requestSort('created')}>
-                            Created Date 
-                            <ChevronDown size={14} className={`inline-block ml-1 transition-transform ${getClassNamesFor('created') === 'ascending' ? 'rotate-180' : ''} ${getClassNamesFor('created') ? 'opacity-100' : 'opacity-30'}`} />
-                        </th>
-                        <th scope="col" className="px-3 py-3 font-medium cursor-pointer w-32" onClick={() => requestSort('assignee')}>
-                            Assignee 
-                            <ChevronDown size={14} className={`inline-block ml-1 transition-transform ${getClassNamesFor('assignee') === 'ascending' ? 'rotate-180' : ''} ${getClassNamesFor('assignee') ? 'opacity-100' : 'opacity-30'}`} />
-                        </th>
+                        {COLUMNS.map(c => (
+                            <th key={c.key} scope="col" aria-sort={sortOf(c.key) || 'none'} className="!px-0 !py-0">
+                                <button type="button" className="btn btn-ghost text-xs text-muted" onClick={() => requestSort(c.key)}>
+                                    {c.label}
+                                    {sortOf(c.key) === 'ascending' && <ArrowUp size={12} aria-hidden="true" />}
+                                    {sortOf(c.key) === 'descending' && <ArrowDown size={12} aria-hidden="true" />}
+                                </button>
+                            </th>
+                        ))}
+                        <th scope="col"><span className="sr-only">Full analysis</span></th>
                     </tr>
                 </thead>
                 <tbody>
-                    {isLoading.filter || isLoading.ticket ? (
-                        <tr>
-                            <td colSpan="8" className="px-4 py-8 text-center">
-                                <div className="flex flex-col items-center justify-center">
-                                    <Loader size={32} className="animate-spin text-sky-500 mb-4" />
-                                    <p className="text-slate-500">Fetching and analyzing tickets...</p>
-                                </div>
-                            </td>
-                        </tr>
-                    ) : tickets.length === 0 ? (
-                        <tr>
-                            <td colSpan="8" className="px-4 py-8 text-center">
-                                <p className="text-slate-500">No tickets to display. Enter a JQL query or ticket ID and click Analyze.</p>
-                                {analysisError && (
-                                    <div className="mt-2">
-                                        <ErrorDisplay 
-                                            error={analysisError instanceof JiraError ? analysisError : new JiraError(analysisError, ERROR_TYPES.UNKNOWN)} 
-                                            onRetry={() => setAnalysisError('')} 
-                                        />
-                                    </div>
-                                )}
-                            </td>
-                        </tr>
-                    ) : (
-                        tickets.map((ticket) => (
-                            <tr key={ticket.id} className="border-b border-slate-200 hover:bg-slate-50">
-                                <td className="px-3 py-3 font-mono text-sky-500 w-24">{ticket.id}</td>
-                                <td className="px-3 py-3 w-80" title={ticket.summary}>
-                                    <div className="truncate">{ticket.summary}</div>
-                                </td>
-                                <td className="px-3 py-3 w-64">
-                                    <div className="truncate" title={ticket.rca}>{ticket.rca}</div>
-                                </td>
-                                <td className="px-3 py-3 w-40">
-                                    <div className="truncate" title={ticket.impact}>{ticket.impact}</div>
-                                </td>
-                                <td className="px-3 py-3 w-24">{ticket.status}</td>
-                                <td className="px-3 py-3 w-24">
-                                    <span className={`px-2 py-1 text-xs font-semibold rounded-full ${priorityColor(ticket.priority)}`}>
-                                        {ticket.priority}
-                                    </span>
-                                </td>
-                                <td className="px-3 py-3 w-32">{ticket.created ? new Date(ticket.created).toLocaleDateString() : ''}</td>
-                                <td className="px-3 py-3 w-32">
-                                    <div className="truncate" title={ticket.assignee}>{ticket.assignee}</div>
-                                </td>
+                    {tickets.map(t => (
+                        <Fragment key={t.id}>
+                            <tr>
+                                <td><TicketLink id={t.id} jiraUrl={jiraUrl} /></td>
+                                <td className="wrap-any min-w-cell">{t.summary}</td>
+                                <td className="wrap-any min-w-cell">{t.rca}</td>
+                                <td>{t.impact}</td>
+                                <td>{t.status}</td>
+                                <td><PriorityBadge priority={t.priority} /></td>
+                                <td className="whitespace-nowrap">{date(t.created)}</td>
+                                <td className="break-words">{t.assignee}</td>
+                                <td className="!py-1"><ExpandButton ticket={t} open={open.has(t.id)} onToggle={() => toggle(t.id)} /></td>
                             </tr>
-                        ))
-                    )}
+                            {open.has(t.id) && <tr><td colSpan={COLUMNS.length + 1}><FullAnalysis ticket={t} /></td></tr>}
+                        </Fragment>
+                    ))}
                 </tbody>
             </table>
         </div>
-        {showModal && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-                <div className="bg-white p-6 rounded-xl shadow-xl max-w-7xl w-full relative">
-                    <button onClick={() => setShowModal(false)} className="absolute top-2 right-2 bg-slate-200 px-2 py-1 rounded text-xs font-semibold hover:bg-slate-300">
-                        Close
-                    </button>
-                    <div className="overflow-x-auto max-h-[70vh]">
-                        <table className="w-full text-sm text-left min-w-[1200px]">
-                            <thead className="bg-slate-100 border-b border-slate-200">
-                                <tr>
-                                    <th scope="col" className="px-3 py-3 font-medium w-24">Ticket ID</th>
-                                    <th scope="col" className="px-3 py-3 font-medium w-80">Summary</th>
-                                    <th scope="col" className="px-3 py-3 font-medium w-64">RCA (AI)</th>
-                                    <th scope="col" className="px-3 py-3 font-medium w-40">Impact Area (AI)</th>
-                                    <th scope="col" className="px-3 py-3 font-medium w-24">Status</th>
-                                    <th scope="col" className="px-3 py-3 font-medium w-24">Priority</th>
-                                    <th scope="col" className="px-3 py-3 font-medium w-32">Created Date</th>
-                                    <th scope="col" className="px-3 py-3 font-medium w-32">Assignee</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {isLoading.filter || isLoading.ticket ? (
-                                    <tr>
-                                        <td colSpan="8" className="px-4 py-8 text-center">
-                                            <div className="flex flex-col items-center justify-center">
-                                                <Loader size={32} className="animate-spin text-sky-500 mb-4" />
-                                                <p className="text-slate-500">Fetching and analyzing tickets...</p>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                                ) : tickets.length === 0 ? (
-                    <tr>
-                        <td colSpan="8" className="px-4 py-8 text-center">
-                            <p className="text-slate-500">No tickets to display.</p>
-                                            {analysisError && (
-                                                <div className="mt-2">
-                                                    <ErrorDisplay 
-                                                        error={analysisError instanceof JiraError ? analysisError : new JiraError(analysisError, ERROR_TYPES.UNKNOWN)} 
-                                                        onRetry={() => setAnalysisError('')} 
-                                                    />
-                                                </div>
-                                            )}
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    tickets.map((ticket) => (
-                                        <tr key={ticket.id} className="border-b border-slate-200 hover:bg-slate-50">
-                                            <td className="px-3 py-3 font-mono text-sky-500 w-24">{ticket.id}</td>
-                                            <td className="px-3 py-3 w-80" title={ticket.summary}>
-                                                <div className="truncate">{ticket.summary}</div>
-                                            </td>
-                                            <td className="px-3 py-3 w-64">
-                                                <div className="truncate" title={ticket.rca}>{ticket.rca}</div>
-                                            </td>
-                                            <td className="px-3 py-3 w-40">
-                                                <div className="truncate" title={ticket.impact}>{ticket.impact}</div>
-                                            </td>
-                                            <td className="px-3 py-3 w-24">{ticket.status}</td>
-                                            <td className="px-3 py-3 w-24">
-                                                <span className={`px-2 py-1 text-xs font-semibold rounded-full ${priorityColor(ticket.priority)}`}>{ticket.priority}</span>
-                                            </td>
-                                            <td className="px-3 py-3 w-32">{ticket.created ? new Date(ticket.created).toLocaleDateString() : ''}</td>
-                                            <td className="px-3 py-3 w-32">
-                                                <div className="truncate" title={ticket.assignee}>{ticket.assignee}</div>
-                                            </td>
-                                        </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
+    );
+}
+
+function NarrowList({ tickets, jiraUrl, open, toggle }) {
+    return (
+        <ul className="panel">
+            {tickets.map(t => (
+                <li key={t.id} className="p-3 border-b last:border-b-0">
+                    <div className="flex items-center gap-2">
+                        <TicketLink id={t.id} jiraUrl={jiraUrl} />
+                        <PriorityBadge priority={t.priority} />
+                        <span className="flex-1 min-w-0 truncate text-xs text-muted" title={t.status}>{t.status}</span>
+                        <ExpandButton ticket={t} open={open.has(t.id)} onToggle={() => toggle(t.id)} />
                     </div>
+                    <p className="font-semibold break-words">{t.summary}</p>
+                    <p className="break-words mt-1">{t.rca}</p>
+                    <p className="text-xs text-muted break-words mt-1">{[t.impact, t.assignee, date(t.created)].filter(Boolean).join(' · ')}</p>
+                    {open.has(t.id) && <div className="mt-2"><FullAnalysis ticket={t} /></div>}
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+function IncompleteNotice({ tickets }) {
+    const missing = tickets.filter(t => t.analysisStatus === 'failed' || t.analysisStatus === 'skipped');
+    if (!missing.length) return null;
+    return (
+        <div className="mb-4">
+            <Alert tone="warn" title={`${missing.length} of ${tickets.length} tickets have no AI analysis`}>
+                <p>{missing[0].analysis}</p>
+            </Alert>
+        </div>
+    );
+}
+
+/** Every analysed ticket: a table on wide windows, a list in the Jira panel. Rows expand to the full analysis. */
+export const ResultsTable = ({ tickets, requestSort, getClassNamesFor, jiraUrl }) => {
+    const wide = useMediaQuery('(min-width: 1024px)');
+    const [open, setOpen] = useState(() => new Set());
+    const [limit, setLimit] = useState(PAGE);
+    const toggle = (id) => setOpen(prev => {
+        const next = new Set(prev);
+        if (!next.delete(id)) next.add(id);
+        return next;
+    });
+
+    const sorted = COLUMNS.find(c => getClassNamesFor(c.key));
+    const ascending = sorted && getClassNamesFor(sorted.key) === 'ascending';
+    const rows = { tickets: tickets.slice(0, limit), jiraUrl, open, toggle };
+
+    return (
+        <Section id="results-heading" title={`Tickets (${tickets.length})`} actions={(
+            <>
+                <Button onClick={() => exportCsv(tickets)}>Export CSV</Button>
+                <Button onClick={() => exportJson(tickets)}>Export JSON</Button>
+            </>
+        )}>
+            <IncompleteNotice tickets={tickets} />
+            {!wide && (
+                <div className="flex flex-wrap items-center gap-2 mb-3">
+                    <label htmlFor="sort-by" className="text-muted">Sort by</label>
+                    <select id="sort-by" className="input w-auto" value={sorted?.key || 'created'} onChange={e => requestSort(e.target.value)}>
+                        {COLUMNS.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
+                    </select>
+                    <Button variant="ghost" onClick={() => requestSort(sorted?.key || 'created')}>
+                        {ascending ? <ArrowUp size={16} aria-hidden="true" /> : <ArrowDown size={16} aria-hidden="true" />}
+                        {ascending ? 'Ascending' : 'Descending'}
+                    </Button>
                 </div>
-            </div>
-        )}
-    </div>
-)};
+            )}
+            {wide ? <WideTable {...rows} requestSort={requestSort} sortOf={getClassNamesFor} /> : <NarrowList {...rows} />}
+            {tickets.length > limit && (
+                <Button className="mt-3" onClick={() => setLimit(l => l + PAGE)}>Show {Math.min(PAGE, tickets.length - limit)} more</Button>
+            )}
+        </Section>
+    );
+};

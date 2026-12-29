@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_MODEL } from '../llmService';
 import { log, storageRateLimiter } from '../utils';
+import { downloadFile } from '../download.js';
 import { readSettings, withoutSecrets } from '../settingsStore';
 
 // Settings the panel edits, with their defaults before storage loads.
@@ -12,64 +13,62 @@ const DEFAULTS = {
 const KEYS = Object.keys(DEFAULTS);
 
 const pick = (data) => Object.fromEntries(KEYS.filter(k => k in data).map(k => [k, data[k]]));
-const cap = (k) => k[0].toUpperCase() + k.slice(1);
-const download = (text, filename) => {
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', filename);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-};
 
-/**
- * Settings state shared by the panel and the AI features, loaded from chrome storage.
- * `panelProps` is the value + setter pairs SettingsPanel expects (apiKey/setApiKey, ...).
- */
+/** Debounced auto-save. `saveState`: { status: 'idle' | 'saving' | 'saved' | 'error', message }. */
+function useAutoSave(onStorageError) {
+    const [saveState, setSaveState] = useState({ status: 'idle', message: '' });
+    const pending = useRef(new Map()); // key -> token of its newest write; an older write never reports "Saved"
+
+    const persist = async (key, value) => {
+        const token = Symbol(key);
+        pending.current.set(key, token);
+        setSaveState({ status: 'saving', message: '' });
+        try {
+            await storageRateLimiter.safeWrite({ [key]: value }, { debounceKey: key });
+            if (pending.current.get(key) !== token) return;
+            pending.current.delete(key);
+            if (!pending.current.size) setSaveState({ status: 'saved', message: '' });
+        } catch (error) {
+            pending.current.delete(key);
+            log.error('Failed to save setting:', error);
+            setSaveState({ status: 'error', message: error.message });
+            onStorageError(error.message);
+        }
+    };
+    return { persist, saveState };
+}
+
+/** Settings shared by the panel and the AI features. `update(key, value)` changes one and saves it. */
 export function useSettingsState(onStorageError) {
     const [settings, setSettings] = useState(DEFAULTS);
+    const { persist, saveState } = useAutoSave(onStorageError);
     const merge = (data) => setSettings(prev => ({ ...prev, ...pick(data) }));
 
     useEffect(() => { readSettings(KEYS, merge); }, []);
 
-    const panelProps = Object.fromEntries(KEYS.flatMap(k => [
-        [k, settings[k]],
-        [`set${cap(k)}`, (v) => setSettings(prev => ({ ...prev, [k]: v }))],
-    ]));
-    // The Gemini key is saved here; the panel saves the other fields itself.
-    panelProps.setApiKey = (newKey) => {
-        setSettings(prev => ({ ...prev, apiKey: newKey }));
-        storageRateLimiter.safeWrite({ apiKey: newKey }, { debounceKey: 'apiKey' })
-            .catch((error) => { console.error('Failed to save API key:', error); onStorageError(error.message); });
+    const update = (key, value) => {
+        setSettings(prev => ({ ...prev, [key]: value }));
+        persist(key, value);
     };
 
     // API keys and the Jira token stay on this device; re-enter them after import.
     const exportSettings = () => readSettings(null, (data) =>
-        download(JSON.stringify(withoutSecrets(data), null, 2), 'jira_compass_settings.json'));
+        downloadFile(JSON.stringify(withoutSecrets(data), null, 2), 'jira_compass_settings.json'));
 
-    const importSettings = (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = async (evt) => {
-            try {
-                const data = JSON.parse(evt.target.result);
-                if (!data || typeof data !== 'object') throw new Error('Invalid settings format');
-                e.target.value = ''; // allow re-importing the same file
-                await storageRateLimiter.safeWrite(data);
-                merge(data);
-                log.info('Settings imported successfully');
-                alert('Settings imported successfully! All values are now reflected in the UI.');
-            } catch (err) {
-                log.error('Import settings error:', err);
-                alert(`Failed to import settings: ${err.message}`);
-            }
-        };
-        reader.onerror = () => alert('Failed to read the file.');
-        reader.readAsText(file);
+    /** Resolves to { ok, message } for the panel to show. */
+    const importSettings = async (file) => {
+        try {
+            const data = JSON.parse(await file.text());
+            if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('the file is not a settings export');
+            await storageRateLimiter.safeWrite(data);
+            merge(data);
+            return { ok: true, message: 'Settings imported. Enter your Jira token and API keys again; exports leave them out.' };
+        } catch (err) {
+            log.error('Import settings error:', err);
+            const reason = err instanceof SyntaxError ? 'the file is not valid JSON' : err.message;
+            return { ok: false, message: `Import failed: ${reason}. Choose a file made with Export settings.` };
+        }
     };
 
-    return { settings, panelProps, exportSettings, importSettings };
+    return { settings, update, persist, saveState, exportSettings, importSettings };
 }

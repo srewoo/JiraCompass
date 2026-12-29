@@ -52,9 +52,12 @@ src/
   settingsStore.js    Settings in chrome.storage.sync; tokens and API keys only in chrome.storage.local.
   analysis/           Pure logic for the main panel: JQL generation and repair, batched ticket RCA, insights.
   reports/            Bug, sprint/release and defect reports: service.js orchestrates Jira -> metrics -> AI -> Markdown.
-  hooks/              App state: settings, results table, epic analysis, costs.
-  components/         React UI. components/visual/ holds one file per Visual Reports widget.
+  hooks/              App state: settings, ticket and epic analysis, results table, saved queries, costs.
+  components/         React UI. ui.js and Tabs.js are the shared controls; visual/ is the results
+                      overview and breakdowns; settings/ is one file per Settings tab.
 ```
+
+The visual rules (tokens, components, what to avoid) are in [DESIGN.md](DESIGN.md), and `test/design.test.mjs` enforces the measurable ones.
 
 ### Rules the code relies on
 

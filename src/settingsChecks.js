@@ -5,9 +5,8 @@ import { callLLM, resolveModel } from './llmService.js';
 const ok = (message) => ({ ok: true, message });
 const fail = (message) => ({ ok: false, message });
 
-/** Problems we can spot without a request, as a sentence, or null. */
-export function jiraFormProblem({ jiraUrl, email, token }) {
-    if (!jiraUrl || !email || !token) return 'Enter the Jira URL, email and API token first.';
+/** What is wrong with a Jira site address, as a sentence, or null. */
+export function jiraUrlProblem(jiraUrl) {
     let u;
     try { u = new URL(jiraUrl); } catch { return 'Jira URL is not valid. Use the site address, e.g. https://your-company.atlassian.net'; }
     if (u.protocol !== 'https:') return 'Jira URL must start with https://';
@@ -15,8 +14,15 @@ export function jiraFormProblem({ jiraUrl, email, token }) {
     if (!/\.atlassian\.net$/i.test(u.hostname)) return 'Only Jira Cloud sites (*.atlassian.net) are supported.';
     // Every request is built as `${jiraUrl}/rest/...`, so a page path here breaks all of them.
     if (u.pathname.replace(/\/+$/, '') || u.search) return `Use only the site address: ${u.origin}`;
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return 'Email does not look like an email address.';
     return null;
+}
+
+export const emailProblem = (email) => (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? null : 'Email does not look like an email address.');
+
+/** Problems we can spot without a request, as a sentence, or null. */
+export function jiraFormProblem({ jiraUrl, email, token }) {
+    if (!jiraUrl || !email || !token) return 'Enter the Jira URL, email and API token first.';
+    return jiraUrlProblem(jiraUrl) || emailProblem(email);
 }
 
 export async function testJira({ jiraUrl, email, token }) {

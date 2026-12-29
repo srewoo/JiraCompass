@@ -2,23 +2,11 @@ import { useState } from 'react';
 import { getSettings } from '../settingsStore';
 import { log, simpleCache } from '../utils';
 import { JiraError, fetchEpicChildren, fetchJiraTicket, isEpic } from '../jiraApi';
-import { commentsToText, toPlainText } from '../adf.js';
 import { toResultRow } from '../analysis/ticketAnalysis.js';
+import { toAnalysisInput } from './useTicketAnalysis';
 
 const IDLE_BATCH = { current: 0, total: 0, currentBatch: 0, totalBatches: 0 };
 const IDLE_DETAILS = { stage: '', message: '' };
-
-const toAnalysisInput = (ticket) => ({
-    key: ticket.key,
-    id: ticket.key,
-    summary: ticket.fields.summary,
-    description: toPlainText(ticket.fields.description),
-    status: ticket.fields.status?.name || '',
-    priority: ticket.fields.priority?.name || '',
-    created: ticket.fields.created ? new Date(ticket.fields.created).toLocaleDateString() : '',
-    assignee: ticket.fields.assignee?.displayName || 'Unassigned',
-    comments: commentsToText(ticket.fields.comment),
-});
 
 /** Loads an epic and its children, and runs the batch AI analysis over the children. */
 export function useEpicAnalysis({ setIsLoading, setAnalysisError, progress, batchAnalyzeTickets, safeSetTickets }) {
@@ -27,23 +15,28 @@ export function useEpicAnalysis({ setIsLoading, setAnalysisError, progress, batc
     const [isEpicMode, setIsEpicMode] = useState(false);
     const showError = (error) => setAnalysisError(error instanceof JiraError ? error : error.message);
 
+    const clearEpic = () => {
+        setCurrentEpic(null);
+        setEpicChildTickets(null);
+        setIsEpicMode(false);
+    };
+
     const handleEpicAnalysis = async (epicKey) => {
         if (!epicKey) return;
         setIsLoading(prev => ({ ...prev, ticket: true }));
         setAnalysisError('');
-        setCurrentEpic(null);
-        setEpicChildTickets(null);
-        setIsEpicMode(false);
+        clearEpic();
+        safeSetTickets([]);
         try {
             const s = await getSettings(['jiraUrl', 'jiraEmail', 'jiraToken']);
             if (!s.jiraUrl || !s.jiraEmail || !s.jiraToken) {
-                setAnalysisError('Jira settings missing. Please configure them in Settings.');
+                setAnalysisError('Jira credentials not configured. Add your Jira URL, email and API token in Settings.');
                 return;
             }
             const creds = { jiraUrl: s.jiraUrl, email: s.jiraEmail, token: s.jiraToken };
             const epicTicket = await fetchJiraTicket({ ...creds, ticketKey: epicKey });
             if (!isEpic(epicTicket)) {
-                setAnalysisError(`${epicKey} is not an Epic. Please provide an Epic ticket key.`);
+                setAnalysisError(`${epicKey} is not an epic. Enter an epic key, or choose One ticket.`);
                 return;
             }
             setCurrentEpic(epicTicket);
@@ -93,5 +86,5 @@ export function useEpicAnalysis({ setIsLoading, setAnalysisError, progress, batc
         }
     };
 
-    return { currentEpic, epicChildTickets, isEpicMode, handleEpicAnalysis, handleRefreshEpic, handleAnalyzeEpicChildren };
+    return { currentEpic, epicChildTickets, isEpicMode, clearEpic, handleEpicAnalysis, handleRefreshEpic, handleAnalyzeEpicChildren };
 }

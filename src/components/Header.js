@@ -1,48 +1,30 @@
 import React from 'react';
-import { Compass, HelpCircle, Settings } from 'lucide-react';
-import { HelpTooltip } from './HelpTooltip';
+import { Compass, HelpCircle, Settings, Maximize2 } from 'lucide-react';
+import { openPopout } from '../popout';
+import { IconButton } from './ui';
+import { Tabs } from './Tabs';
 
-// callLLM, fetchJiraTickets, fetchJiraTicket, fetchEpicChildren, isEpic, calculateEpicProgress
-// have been extracted to src/jiraApi.js and src/llmService.js
+export const VIEWS = [
+    { id: 'tickets', label: 'Tickets' },
+    { id: 'reports', label: 'Reports' },
+];
 
+// Inside Jira, content.js already draws a title bar with the name around this page.
+const EMBEDDED = window.self !== window.top;
 
-// Header Component - Light theme only
-export const Header = ({ onToggleSettings }) => {
-    const handleOpenHelp = () => {
-        // Open help document in a new tab
-        window.open(chrome.runtime.getURL('help.html'), '_blank');
-    };
-
-    return (
-        <header className="bg-white backdrop-blur-sm shadow-sm sticky top-0 z-40">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="flex items-center justify-between h-16">
-                    <div className="flex items-center space-x-2">
-                        <Compass className="text-sky-500" size={28} />
-                        <h1 className="text-xl font-bold">Jira Compass</h1>
-                    </div>
-                    <div className="flex items-center space-x-4">
-                        <HelpTooltip content="Open help guide">
-                            <button 
-                                onClick={handleOpenHelp} 
-                                className="p-2 rounded-full hover:bg-slate-200 transition-colors"
-                                aria-label="Open Help"
-                            >
-                                <HelpCircle size={20} />
-                            </button>
-                        </HelpTooltip>
-                        <HelpTooltip content="Open settings panel">
-                            <button 
-                                onClick={onToggleSettings} 
-                                className="p-2 rounded-full hover:bg-slate-200 transition-colors"
-                                aria-label="Open Settings"
-                            >
-                                <Settings size={20} />
-                            </button>
-                        </HelpTooltip>
-                    </div>
-                </div>
+export const Header = ({ view, onViewChange, onOpenSettings }) => (
+    <header className="sticky top-0 z-40 bg-surface border-b">
+        <div className="max-w-page mx-auto px-4 flex items-center gap-2 sm:gap-4">
+            <h1 className={EMBEDDED ? 'sr-only' : 'flex items-center gap-2 font-semibold'}>
+                <Compass size={20} aria-hidden="true" />
+                <span className="sr-only sm:not-sr-only">Jira Compass</span>
+            </h1>
+            <Tabs idPrefix="view" label="Main" tabs={VIEWS} active={view} onChange={onViewChange} className="flex-1" />
+            <div className="flex items-center sm:gap-1 py-1">
+                <IconButton label="Open in a larger window" icon={Maximize2} onClick={openPopout} />
+                <IconButton label="Help" icon={HelpCircle} onClick={() => window.open(chrome.runtime.getURL('help.html'), '_blank')} />
+                <IconButton label="Settings" icon={Settings} onClick={onOpenSettings} />
             </div>
-        </header>
-    );
-};
+        </div>
+    </header>
+);

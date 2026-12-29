@@ -1,6 +1,6 @@
 import React from 'react';
-import { AlertCircle } from 'lucide-react';
 import { log } from '../utils';
+import { Button } from './ui';
 
 // Error Boundary Component for better error handling
 export class ErrorBoundary extends React.Component {
@@ -48,70 +48,29 @@ export class ErrorBoundary extends React.Component {
     }
 
     render() {
-        if (this.state.hasError) {
-            return (
-                <div className="min-h-screen bg-red-50 flex items-center justify-center p-8">
-                    <div className="bg-white rounded-lg shadow-lg p-6 max-w-2xl w-full">
-                        <div className="flex items-center gap-3 mb-4">
-                            <AlertCircle className="text-red-500 w-8 h-8" />
-                            <h1 className="text-2xl font-bold text-red-700">Application Error</h1>
-                        </div>
-                        <p className="text-gray-700 mb-4">
-                            Something went wrong with the Jira Compass application. Please try refreshing the page.
-                            {this.state.errorId && (
-                                <span className="block text-sm text-gray-500 mt-2">
-                                    Error ID: <code className="bg-gray-100 px-1 rounded">{this.state.errorId}</code>
-                                </span>
-                            )}
-                        </p>
-                        <details className="bg-gray-100 p-4 rounded text-sm mb-4">
-                            <summary className="cursor-pointer font-semibold">Error Details</summary>
-                            <div className="mt-2 space-y-2">
-                                {this.state.error && (
-                                    <div>
-                                        <strong>Error Message:</strong>
-                                        <pre className="text-xs overflow-auto bg-red-50 p-2 rounded mt-1">
-                                            {this.state.error.message || this.state.error.toString()}
-                                        </pre>
-                                    </div>
-                                )}
-                                {this.state.error?.stack && (
-                                    <div>
-                                        <strong>Stack Trace:</strong>
-                                        <pre className="text-xs overflow-auto bg-gray-50 p-2 rounded mt-1 max-h-32">
-                                            {this.state.error.stack}
-                                        </pre>
-                                    </div>
-                                )}
-                                {this.state.errorInfo?.componentStack && (
-                                    <div>
-                                        <strong>Component Stack:</strong>
-                                        <pre className="text-xs overflow-auto bg-blue-50 p-2 rounded mt-1 max-h-32">
-                                            {this.state.errorInfo.componentStack}
-                                        </pre>
-                                    </div>
-                                )}
-                            </div>
-                        </details>
-                        <div className="flex gap-4">
-                            <button 
-                                onClick={() => window.location.reload()}
-                                className="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600"
-                            >
-                                Refresh Page
-                            </button>
-                            <button 
-                                onClick={() => this.setState({ hasError: false, error: null, errorInfo: null, errorId: null })}
-                                className="bg-gray-500 text-white px-4 py-2 rounded hover:bg-gray-600"
-                            >
-                                Try Again
-                            </button>
-                        </div>
+        if (!this.state.hasError) return this.props.children;
+        const { error, errorInfo, errorId } = this.state;
+        const details = [['Message', error?.message || error?.toString()], ['Stack trace', error?.stack], ['Component stack', errorInfo?.componentStack]];
+        return (
+            <main className="min-h-screen bg-page text-ink p-6">
+                <div className="max-w-prose space-y-4">
+                    <h1 className="text-xl font-semibold tracking-tight">Jira Compass stopped working</h1>
+                    <p>Reload to start again. Your settings and saved queries are safe; unsaved drafts and results are lost.</p>
+                    <div className="flex flex-wrap gap-2">
+                        <Button variant="primary" onClick={() => window.location.reload()}>Reload</Button>
+                        <Button className="min-h-10" onClick={() => this.setState({ hasError: false, error: null, errorInfo: null, errorId: null })}>Try without reloading</Button>
                     </div>
+                    <details>
+                        <summary className="py-2 font-semibold">Technical details{errorId && <span className="font-mono text-xs font-normal text-muted"> {errorId}</span>}</summary>
+                        {details.filter(([, text]) => text).map(([label, text]) => (
+                            <div key={label} className="mt-3">
+                                <h2 className="font-semibold">{label}</h2>
+                                <pre className="mt-1 p-3 rounded bg-sunken text-xs font-mono whitespace-pre-wrap break-words">{text}</pre>
+                            </div>
+                        ))}
+                    </details>
                 </div>
-            );
-        }
-
-        return this.props.children;
+            </main>
+        );
     }
 }

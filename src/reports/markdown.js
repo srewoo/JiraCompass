@@ -86,7 +86,7 @@ function originSection(o, a, jiraUrl) {
 export function defectReportMarkdown({ title, jql, metrics: m, previous: p, analysis: a, leakage, origin, jiraUrl, totalMatched, analysedCount, resolvedCapped }) {
     const out = [];
     out.push(`# ${esc(title)}\n`);
-    out.push(`**Scope:** \`${esc(jql)}\`\n`);
+    out.push(`**Scope:** ${md(jql)}\n`); // not a code span: Markdown would show the escaped &gt; literally
     out.push(dataNotes([
         totalMatched > m.total && `metrics cover ${m.total} of ${totalMatched} matching defects`,
         analysedCount < m.total && `AI themes based on ${analysedCount} of ${m.total} defects`,

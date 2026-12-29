@@ -1,6 +1,6 @@
 {
   "name": "jira-compass",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "AI Jira analysis plus one-click bug reports, sprint/release summaries and production defect analysis.",
   "main": "index.js",
   "scripts": {
@@ -10,7 +10,7 @@
     "package": "npm run build && node scripts/create-package.js",
     "zip": "node scripts/create-package.js",
     "test": "npm run lint && node --test test/*.test.mjs",
-    "lint": "node scripts/check-undefined.js App.js index.js sidepanel.js background.js content.js src/*.js src/components/*.js src/components/visual/*.js src/hooks/*.js src/reports/*.js src/analysis/*.js"
+    "lint": "node scripts/check-undefined.js App.js index.js sidepanel.js background.js content.js src/*.js src/components/*.js src/components/visual/*.js src/components/settings/*.js src/hooks/*.js src/reports/*.js src/analysis/*.js"
   },
   "dependencies": {
     "lucide-react": "^0.303.0",
