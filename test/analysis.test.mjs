@@ -162,6 +162,38 @@ test('batch analysis records failures per chunk and per missing ticket without f
     await assert.rejects(batchAnalyzeTickets([ticket(0)], {}, {}, 5, {}), /needs an llm function/);
 });
 
+const reply = (...results) => JSON.stringify({ results });
+
+test('missed tickets are asked about once more, on their own', async () => {
+    const prompts = [];
+    const replies = [reply({ key: 'T-0', rootCause: 'First' }, { key: 'T-2', rootCause: '' }), reply({ key: 'T-1', rootCause: 'Second' }, { key: 'T-2', rootCause: 'Third' })];
+    const llm = async (p) => { prompts.push(p); return replies.shift(); };
+    const out = await batchAnalyzeTickets([ticket(0), ticket(1), ticket(2)], {}, {}, 1, { llm, delayMs: 0 });
+    assert.deepEqual(out.map(t => t.rca), ['First', 'Second', 'Third']);
+    assert.equal(prompts.length, 2, 'one retry at most');
+    assert.deepEqual(prompts[1].match(/^### .*$/gm), ['### T-1', '### T-2'], 'the retry leaves out analysed tickets');
+});
+
+test('a ticket still without a result says why, and logs no warning', async (t) => {
+    const warn = t.mock.method(console, 'warn', () => {});
+    let calls = 0;
+    const llm = async () => { calls += 1; return reply({ key: 'T-0', rootCause: '' }); };
+    const out = await batchAnalyzeTickets([ticket(0), ticket(1)], {}, {}, 1, { llm, delayMs: 0 });
+    assert.equal(calls, 2);
+    assert.match(out[0].analysis, /found no root cause/);
+    assert.match(out[1].analysis, /did not include this ticket/);
+    assert.equal(warn.mock.callCount(), 0);
+});
+
+test('a failed retry keeps the first results and is logged as an error', async (t) => {
+    const error = t.mock.method(console, 'error', () => {});
+    let calls = 0;
+    const llm = async () => { calls += 1; if (calls > 1) throw new Error('rate limited'); return reply({ key: 'T-0', rootCause: 'First' }); };
+    const out = await batchAnalyzeTickets([ticket(0), ticket(1)], {}, {}, 1, { llm, delayMs: 0 });
+    assert.deepEqual(out.map(t => t.analysisStatus), ['success', 'failed']);
+    assert.equal(error.mock.callCount(), 1);
+});
+
 test('batch analysis survives fenced or garbage AI output', async () => {
     const fenced = async () => '```json\n{"results":[{"key":"T-0","rootCause":"Race in cache warmup","impact":"Performance"}]}\n```';
     const [ok] = await batchAnalyzeTickets([ticket(0)], {}, {}, 1, { llm: fenced, delayMs: 0 });

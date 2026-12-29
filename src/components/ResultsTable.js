@@ -100,10 +100,15 @@ function NarrowList({ tickets, jiraUrl, open, toggle }) {
 function IncompleteNotice({ tickets }) {
     const missing = tickets.filter(t => t.analysisStatus === 'failed' || t.analysisStatus === 'skipped');
     if (!missing.length) return null;
+    const reasons = [...new Set(missing.map(t => t.analysis))];
+    const keysFor = (reason) => missing.filter(t => t.analysis === reason).map(t => t.id);
     return (
         <div className="mb-4">
             <Alert tone="warn" title={`${missing.length} of ${tickets.length} tickets have no AI analysis`}>
-                <p>{missing[0].analysis}</p>
+                {reasons.map(reason => {
+                    const keys = keysFor(reason);
+                    return <p key={reason}>{reason} ({keys.slice(0, 5).join(', ')}{keys.length > 5 ? ` and ${keys.length - 5} more` : ''})</p>;
+                })}
             </Alert>
         </div>
     );

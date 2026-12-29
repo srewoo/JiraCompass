@@ -59,12 +59,14 @@ function analysisText(r) {
     ].filter(Boolean).join('\n');
 }
 
+const resultList = (obj) => (Array.isArray(obj?.results) ? obj.results : Array.isArray(obj) ? obj : []);
+const resultKey = (item) => str(item?.key).toUpperCase();
+
 /** LLM JSON -> Map(key -> result). Drops keys we did not send and entries without a root cause. */
 export function coerceTicketAnalyses(obj, validKeys) {
     const out = new Map();
-    const list = Array.isArray(obj?.results) ? obj.results : Array.isArray(obj) ? obj : [];
-    for (const item of list) {
-        const key = str(item?.key).toUpperCase();
+    for (const item of resultList(obj)) {
+        const key = resultKey(item);
         const rootCause = str(item?.rootCause).replace(/[.!?]+$/, '');
         if (!validKeys.has(key) || !rootCause || out.has(key)) continue;
         const impactRaw = str(item?.impact);
@@ -77,14 +79,39 @@ export function coerceTicketAnalyses(obj, validKeys) {
 
 const failed = (ticket, reason) => ({ ...ticket, analysis: `Analysis failed: ${reason}`, analysisStatus: 'failed', rca: NO_RCA, impact: NO_IMPACT });
 
-/** One LLM call for a chunk of tickets. Never throws: failures are recorded per ticket. */
+const NOT_INCLUDED = 'the AI response did not include this ticket. Try again or switch model.';
+const NO_CAUSE = 'the AI found no root cause. Add more detail to the ticket in Jira, then analyze it again.';
+
+/** One LLM call. `results`: usable analyses by key; `answered`: every key the AI replied about, usable or not. */
+async function askAboutTickets(tickets, llmSettings, llm) {
+    const raw = await llm(buildBatchTicketPrompt(tickets), { ...llmSettings, isJson: true });
+    const obj = parseJsonResponse(raw?.response !== undefined ? raw.response : raw);
+    return { results: coerceTicketAnalyses(obj, new Set(tickets.map(keyOf))), answered: new Set(resultList(obj).map(resultKey)) };
+}
+
+/** Asks once more about tickets the first answer missed. If that call fails, the first answer still stands. */
+async function retryMissed(missed, llmSettings, llm) {
+    try {
+        return await askAboutTickets(missed, llmSettings, llm);
+    } catch (error) {
+        log.error('Retry of missed tickets failed:', error, { tickets: missed.map(keyOf) });
+        return { results: new Map(), answered: new Set() };
+    }
+}
+
+/** Analyses a chunk of tickets, retrying missed ones once. Never throws: failures are recorded per ticket. */
 async function analyzeChunk(chunk, llmSettings, llm) {
     try {
-        const raw = await llm(buildBatchTicketPrompt(chunk), { ...llmSettings, isJson: true });
-        const results = coerceTicketAnalyses(parseJsonResponse(raw?.response !== undefined ? raw.response : raw), new Set(chunk.map(keyOf)));
+        const { results, answered } = await askAboutTickets(chunk, llmSettings, llm);
+        const missed = chunk.filter(t => !results.has(keyOf(t)));
+        if (missed.length) {
+            const retry = await retryMissed(missed, llmSettings, llm);
+            retry.results.forEach((r, key) => results.set(key, r));
+            retry.answered.forEach(key => answered.add(key));
+        }
         return chunk.map((t) => {
             const r = results.get(keyOf(t));
-            if (!r) return failed(t, 'the AI response did not include this ticket. Try again or switch model.');
+            if (!r) return failed(t, answered.has(keyOf(t)) ? NO_CAUSE : NOT_INCLUDED);
             return { ...t, analysis: r.analysis, analysisStatus: 'success', rca: r.rootCause, impact: r.impact };
         });
     } catch (error) {
@@ -145,7 +172,8 @@ export async function batchAnalyzeTickets(tickets, llmSettings, progressCallback
     }
 
     const failedCount = results.filter(t => t.analysisStatus === 'failed').length;
-    if (failedCount) log.warn(`${failedCount} ticket(s) failed analysis`);
+    // Info, not a warning: the results show these, and failed AI calls were already logged as errors.
+    if (failedCount) log.info(`${failedCount} ticket(s) failed analysis`);
     setDetails({
         stage: 'complete',
         message: `Analysis complete! Processed ${results.length} tickets${failedCount ? ` (${failedCount} failed)` : ''}${skipped.length ? `; ${skipped.length} not analysed (limit ${MAX_AI_TICKETS})` : ''}`,
